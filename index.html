@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c211d">
+  <meta name="description" content="Dashboard Smart Home Safety Kelompok 5 — pemantauan suhu, gas, dan api dengan ESP32 dan Node-RED.">
+  <title>Smart Home Safety — Kelompok 5</title>
+  <link rel="icon" href="./assets/iot-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="topbar">
+      <a class="brand" href="#beranda" aria-label="Smart Home Safety, ke beranda">
+        <img class="brand-mark" src="./assets/iot-mark.svg" alt="Logo Smart Home Safety">
+        <span><strong>SMART HOME</strong><small>SAFETY SYSTEM</small></span>
+        <img class="unila-top-logo" src="./assets/logo-unila-no-bg.png" alt="Logo Universitas Lampung dan FKIP Unila">
+      </a>
+      <nav class="quick-menu" id="quick-menu" aria-label="Menu cepat" hidden>
+        <a href="#beranda"><span>01</span> Beranda</a>
+        <a href="#monitor"><span>02</span> Pemantauan</a>
+        <a href="#kontrol"><span>03</span> Kontrol perangkat</a>
+        <a href="#tentang"><span>04</span> Tentang proyek</a>
+        <a href="#tim"><span>05</span> Kelompok 5</a>
+      </nav>
+      <form id="server-connect" class="server-connect" autocomplete="off">
+        <label for="server-ip">IP laptop / Node-RED</label>
+        <div class="server-connect-controls"><input id="server-ip" name="server-ip" type="text" inputmode="decimal" placeholder="192.168.18.8" maxlength="15" aria-describedby="server-feedback"><button type="submit">Hubungkan</button></div>
+        <span id="server-feedback" role="status">Masukkan IPv4 laptop yang menjalankan Node-RED.</span>
+      </form>
+      <div class="connection-pill" id="connection-pill" data-state="offline" role="status" aria-live="polite">
+        <i class="connection-dot"></i><span id="connection-text">Menghubungkan…</span>
+      </div>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Aktifkan tema malam"><span aria-hidden="true">☾</span><b>Tema malam</b></button>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="quick-menu"><span></span><span></span><span></span></button>
+    </header>
+
+    <main>
+      <section class="hero" id="beranda">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> SISTEM PEMANTAU KEAMANAN RUANGAN</div>
+          <h1>Rumah yang sigap.<br><em>Rasa aman</em> setiap saat.</h1>
+          <p class="hero-lede">Satu sistem untuk memantau suhu, gas, dan api. Sensor bekerja bersama ESP32, lalu Node-RED menyajikan kondisi perangkat secara langsung.</p>
+          <div class="hero-actions"><a class="button button-primary" href="#monitor">Lihat pemantauan <span aria-hidden="true">↘</span></a><button class="button button-quiet" id="voice-toggle" type="button" aria-pressed="false"><span class="speaker-icon" aria-hidden="true">◖))</span><span id="voice-toggle-label">Aktifkan suara</span></button></div>
+          <div class="hero-proof"><span class="proof-number">3</span><span>parameter keselamatan<br>dipantau sekaligus</span><span class="proof-divider"></span><span class="proof-chip"><b>ESP32</b><small>+ NODE-RED</small></span></div>
+        </div>
+
+        <div class="hero-art" aria-label="Maket Smart Home Safety tiga dimensi yang dapat diputar 360 derajat">
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="art-caption art-caption-top"><span class="caption-led"></span> PEMANTAUAN AKTIF</div>
+          <div class="model-stage" id="model-stage" tabindex="0" aria-label="Model 3D maket rumah, geser untuk memutar 360 derajat dan cubit untuk mengatur jarak.">
+            <canvas id="house-model" class="house-model" role="img" aria-label="Maket Smart Home Safety tiga dimensi: dinding sensor, lemari dapur, kulkas, meja, kursi, ESP32, dan buzzer.">Browser ini belum mendukung WebGL untuk model 3D.</canvas>
+          </div>
+          <div class="art-caption art-caption-bottom"><span class="drag-icon" aria-hidden="true">⤢</span> SERET UNTUK MEMUTAR MODEL</div>
+          <div class="model-controls" aria-label="Kontrol model 3D"><button type="button" id="rotate-left" aria-label="Putar ke kiri">↶</button><button type="button" id="rotate-reset">Atur ulang</button><button type="button" id="rotate-right" aria-label="Putar ke kanan">↷</button><button type="button" id="zoom-out" aria-label="Perkecil model">−</button><button type="button" id="zoom-in" aria-label="Perbesar model">+</button></div>
+          <div class="floating-note note-temperature"><span>SUHU RUANG</span><b id="hero-temperature">--.-°</b><i id="hero-temp-state">Menunggu sensor</i></div>
+          <div class="floating-note note-gas"><span>GAS MQ-2</span><b id="hero-gas">---- <small>ADC</small></b><i id="hero-gas-state">Stabil</i></div>
+          <div class="art-status" id="art-status"><span class="status-spark"></span><span id="art-status-text">MENUNGGU DATA</span></div>
+        </div>
+      </section>
+
+      <section class="monitor-section section-block" id="monitor">
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> PEMANTAUAN LANGSUNG</div><h2>Semua dalam kendali.</h2></div><div class="updated-label"><span class="live-wave">⌁</span> <span id="updated-text">Menunggu pembacaan ESP32</span></div></div>
+        <div class="metrics-grid">
+          <article class="metric-card temperature-card" id="temperature-card"><div class="metric-top"><span class="metric-icon icon-thermo">°</span><span class="metric-caption">LINGKUNGAN</span><span class="metric-state" id="temp-state">—</span></div><p class="metric-label">Suhu</p><div class="metric-reading"><strong id="temperature-value">--.-</strong><span>°C</span></div><div class="metric-foot">Waspada 33°C <span class="foot-divider">·</span> Bahaya 35°C</div></article>
+          <article class="metric-card humidity-card" id="humidity-card"><div class="metric-top"><span class="metric-icon icon-humidity">◌</span><span class="metric-caption">LINGKUNGAN</span><span class="metric-state" id="humidity-state">—</span></div><p class="metric-label">Kelembapan</p><div class="metric-reading"><strong id="humidity-value">--</strong><span>%</span></div><div class="metric-foot">Pembacaan sensor DHT22</div></article>
+          <article class="metric-card gas-card" id="gas-card"><div class="metric-top"><span class="metric-icon icon-gas">≈</span><span class="metric-caption">KUALITAS UDARA</span><span class="metric-state" id="gas-state">—</span></div><p class="metric-label">Gas MQ-2</p><div class="metric-reading"><strong id="gas-value">----</strong><span>ADC</span></div><div class="gas-scale"><div class="gas-track"><span id="gas-fill"></span><i class="gas-threshold"></i></div><div class="gas-scale-labels"><span>0</span><span>Ambang demo 300</span><span>4095</span></div></div></article>
+          <article class="metric-card flame-card" id="flame-card"><div class="metric-top"><span class="metric-icon icon-flame">♨</span><span class="metric-caption">KESELAMATAN</span><span class="metric-state" id="flame-state">—</span></div><p class="metric-label">Sensor api</p><div class="flame-reading"><span class="flame-indicator" id="flame-indicator"></span><strong id="flame-value">Menunggu</strong></div><div class="metric-foot" id="flame-foot">Deteksi inframerah api</div></article>
+        </div>
+        <div class="status-banner" id="status-banner" data-status="waiting"><span class="status-icon" id="status-icon">✦</span><div><span class="status-kicker">STATUS KEAMANAN</span><strong id="status-value">MENUNGGU DATA</strong><p id="status-description">Pastikan Node-RED berjalan dan ESP32 tersambung melalui USB.</p></div><span class="status-time" id="status-time">—</span></div>
+      </section>
+
+      <section class="control-section section-block" id="kontrol">
+        <div class="control-intro"><div class="eyebrow"><span class="eyebrow-line"></span> KONTROL PERANGKAT</div><h2>Alarm, sesuai kebutuhan.</h2><p>Pilih bunyi otomatis mengikuti sensor atau nyalakan buzzer secara terus-menerus.</p><div class="voice-card"><div class="voice-card-icon">◖))</div><div><strong>Asisten suara Indonesia</strong><span id="voice-status">Pengumuman suara sedang nonaktif.</span></div><button id="voice-example" class="text-button" type="button">Coba suara ↗</button></div></div>
+        <div class="control-card">
+          <div class="control-row"><div class="control-copy"><span class="control-label">Mode alarm sensor</span><small>WASPADA berbunyi pendek · BAHAYA lebih cepat</small></div><button class="switch" id="alarm-switch" type="button" role="switch" aria-checked="true" aria-label="Aktifkan alarm sensor"><span></span></button></div>
+          <div class="control-row control-row-main"><div class="control-copy"><span class="control-label">Buzzer menyala terus</span><small id="buzzer-mode-text">Buzzer mengikuti keadaan sensor.</small></div><div class="force-buttons"><button class="button button-dark" id="force-on" type="button">Nyalakan terus</button><button class="button button-outline" id="force-off" type="button">Mode otomatis</button></div></div>
+          <div class="control-bottom"><button class="test-button" id="test-buzzer" type="button"><span>♫</span> Tes bunyi buzzer</button><span class="control-note" id="command-feedback" role="status">Perintah dikirim melalui Node-RED.</span></div>
+        </div>
+      </section>
+
+      <section class="project-section section-block" id="tentang">
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> CERITA DI BALIK SISTEM</div><h2>Dirancang untuk lebih tanggap.</h2></div><p class="section-summary">Maket rumah pintar ini menggabungkan pembacaan sensor, alarm lokal, layar OLED, dan dashboard Node-RED dalam satu prototipe.</p></div>
+        <div class="project-layout"><article class="project-copy"><div class="project-index">01 <span>— CARA KERJA</span></div><h3>Deteksi dini.<br>Respons lebih cepat.</h3><p>DHT22 membaca suhu dan kelembapan. MQ-2 memantau perubahan gas, sementara sensor api memberi tanda jika mendeteksi nyala. ESP32 menampilkan ringkasan di OLED, mengaktifkan buzzer, dan mengirim data serial ke Node-RED.</p><div class="tech-list"><span>ESP32</span><span>DHT22</span><span>MQ-2</span><span>Sensor api</span><span>OLED</span><span>Node-RED</span></div><div class="project-credit"><span>PROYEK INTERNET OF THINGS<br><b>UNIVERSITAS LAMPUNG</b></span></div></article>
+          <div class="gallery-grid gallery-icons"><figure class="gallery-main"><img src="./assets/icon-maket.svg" alt="Ilustrasi transparan maket rumah pintar"><figcaption><span>PROTOTIPE</span><b>Maket rumah pintar</b></figcaption></figure><figure><img src="./assets/icon-esp32.svg" alt="Ilustrasi transparan ESP32 dan kabel"><figcaption><span>PENGENDALI</span><b>Unit ESP32</b></figcaption></figure><figure><img src="./assets/icon-sensors.svg" alt="Ilustrasi transparan rangkaian sensor"><figcaption><span>PEMANTAUAN</span><b>Rangkaian sensor</b></figcaption></figure></div>
+        </div>
+      </section>
+
+      <section class="team-section section-block" id="tim">
+        <div class="team-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DIKERJAKAN BERSAMA</div><h2>Kelompok 5</h2></div><span class="team-count">6 ANGGOTA <i>✳</i></span></div>
+        <div class="team-grid">
+          <article class="team-member"><span class="member-number">01</span><img class="member-avatar" src="./assets/naruto.png" alt="Karakter Naruto"><div><h3>Muhamad Khoirul Ramadhan</h3><p>2413025012</p></div><span class="member-spark">✳</span></article>
+          <article class="team-member"><span class="member-number">02</span><img class="member-avatar" src="./assets/sakura.png" alt="Karakter Sakura"><div><h3>Dona Damayanti</h3><p>2413025026</p></div><span class="member-spark">✳</span></article>
+          <article class="team-member"><span class="member-number">03</span><img class="member-avatar" src="./assets/hinata.png" alt="Karakter Hinata"><div><h3>Amalia Rosyada</h3><p>2413025038</p></div><span class="member-spark">✳</span></article>
+          <article class="team-member"><span class="member-number">04</span><img class="member-avatar" src="./assets/tsunade.png" alt="Karakter Tsunade"><div><h3>Dini Rahayu</h3><p>2413025056</p></div><span class="member-spark">✳</span></article>
+          <article class="team-member"><span class="member-number">05</span><img class="member-avatar" src="./assets/sasuke.png" alt="Karakter Sasuke"><div><h3>Desta Arya Putra</h3><p>2413025058</p></div><span class="member-spark">✳</span></article>
+          <article class="team-member"><span class="member-number">06</span><img class="member-avatar" src="./assets/ino.png" alt="Karakter Ino"><div><h3>Naila Fathia</h3><p>2413025076</p></div><span class="member-spark">✳</span></article>
+        </div>
+      </section>
+    </main>
+    <footer class="footer"><a class="footer-brand" href="#beranda"><img src="./assets/iot-mark.svg" alt=""><span>SMART HOME SAFETY</span></a><span>Kelompok 5 · Internet of Things</span><a href="#beranda" class="back-top">Kembali ke atas ↑</a></footer>
+  </div>
+</body>
+</html>
