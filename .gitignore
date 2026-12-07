@@ -3,6 +3,7 @@
 **/node_modules/
 cloudflare-worker/.dev.vars
 cloudflare-worker/.env*
+cloudflare-worker/.wrangler/
 **/*.log
 nodered_data/.config.*
 nodered_data/.flows.json.backup
