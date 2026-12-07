@@ -1,0 +1,19 @@
+name = "smart-home-safety-tts"
+main = "src/index.js"
+compatibility_date = "2026-12-07"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGINS = "https://mykhrll.github.io"
+
+[secrets]
+required = ["ELEVENLABS_API_KEY"]
+
+[[ratelimits]]
+name = "TTS_RATE_LIMIT"
+namespace_id = "2026120701"
+
+[ratelimits.simple]
+limit = 12
+period = 60

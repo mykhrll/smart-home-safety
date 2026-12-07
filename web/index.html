@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0c211d">
   <meta name="description" content="Dashboard Smart Home Safety Kelompok 5 — pemantauan suhu, gas, dan api dengan ESP32 dan Node-RED.">
   <title>Smart Home Safety — Kelompok 5</title>
-  <link rel="icon" href="./assets/iot-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/iot-mark.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
   <script src="./config.js"></script>
   <script type="module" src="./app.js"></script>
@@ -15,7 +15,7 @@
   <div class="site-shell">
     <header class="topbar">
       <a class="brand" href="#beranda" aria-label="Smart Home Safety, ke beranda">
-        <img class="brand-mark" src="./assets/iot-mark.svg" alt="Logo Smart Home Safety">
+        <img class="brand-mark" src="./assets/iot-mark.png" alt="Logo Smart Home Safety">
         <span><strong>SMART HOME</strong><small>SAFETY SYSTEM</small></span>
         <img class="unila-top-logo" src="./assets/logo-unila-no-bg.png" alt="Logo Universitas Lampung dan FKIP Unila">
       </a>
@@ -75,7 +75,7 @@
       </section>
 
       <section class="control-section section-block" id="kontrol">
-        <div class="control-intro"><div class="eyebrow"><span class="eyebrow-line"></span> KONTROL PERANGKAT</div><h2>Alarm, sesuai kebutuhan.</h2><p>Pilih bunyi otomatis mengikuti sensor atau nyalakan buzzer secara terus-menerus.</p><div class="voice-card"><div class="voice-card-icon">◖))</div><div><strong>Asisten suara Indonesia</strong><span id="voice-status">Suara konsisten di HP dan laptop; aktifkan untuk mendengar pengumuman kondisi.</span></div><button id="voice-example" class="text-button" type="button">Coba suara ↗</button></div></div>
+        <div class="control-intro"><div class="eyebrow"><span class="eyebrow-line"></span> KONTROL PERANGKAT</div><h2>Alarm, sesuai kebutuhan.</h2><p>Pilih bunyi otomatis mengikuti sensor atau nyalakan buzzer secara terus-menerus.</p><div class="voice-card"><div class="voice-card-icon" aria-hidden="true">◖))</div><div class="voice-copy"><strong>Suara ElevenLabs</strong><span id="voice-status">Pilih suara natural untuk pengumuman kondisi.</span><label class="voice-select-label" for="voice-select">Pilih suara</label><select id="voice-select" class="voice-select" aria-label="Pilih suara ElevenLabs" disabled><option value="">Memuat pilihan suara…</option></select></div><button id="voice-example" class="text-button" type="button">Coba suara ↗</button></div></div>
         <div class="control-card">
           <div class="control-row"><div class="control-copy"><span class="control-label">Mode alarm sensor</span><small>WASPADA berbunyi pendek · BAHAYA lebih cepat</small></div><button class="switch" id="alarm-switch" type="button" role="switch" aria-checked="true" aria-label="Aktifkan alarm sensor"><span></span></button></div>
           <div class="control-row control-row-main"><div class="control-copy"><span class="control-label">Buzzer menyala terus</span><small id="buzzer-mode-text">Buzzer mengikuti keadaan sensor.</small></div><div class="force-buttons"><button class="button button-dark" id="force-on" type="button">Nyalakan terus</button><button class="button button-outline" id="force-off" type="button">Mode otomatis</button></div></div>
@@ -92,8 +92,8 @@
 
       <section class="video-section section-block" id="video">
         <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> PENJELASAN PROYEK</div><h2>Lihat cara kerjanya.</h2></div><p class="section-summary">Video penjelasan maket, sensor, rangkaian ESP32, dan integrasi dashboard Smart Home Safety.</p></div>
-        <div class="video-frame"><video controls playsinline preload="metadata" poster="./assets/videos/presentasi-poster.jpg" aria-label="Video penjelasan Smart Home Safety Kelompok 5"><source src="./assets/videos/presentasi-smart-home-safety.mp4" type="video/mp4"><track kind="captions" src="./assets/videos/presentasi-smart-home-safety.vtt" srclang="id" label="Bahasa Indonesia" default>Browser Anda belum mendukung pemutar video.</video></div>
-        <a class="video-download" href="./assets/videos/presentasi-smart-home-safety.mp4" download>Unduh video penjelasan <span aria-hidden="true">↓</span></a>
+        <div class="video-frame"><video controls playsinline preload="metadata" poster="./assets/videos/thumbnail-video-penjelasan.jpg" aria-label="Video penjelasan Smart Home Safety Kelompok 5"><source src="./assets/videos/video-penjelasan-smart-home-safety.mp4" type="video/mp4"><track kind="captions" src="./assets/videos/video-penjelasan-smart-home-safety.vtt" srclang="id" label="Bahasa Indonesia" default>Browser Anda belum mendukung pemutar video.</video></div>
+        <a class="video-download" href="./assets/videos/video-penjelasan-smart-home-safety.mp4" download>Unduh video penjelasan <span aria-hidden="true">↓</span></a>
       </section>
 
       <section class="team-section section-block" id="tim">
@@ -108,7 +108,7 @@
         </div>
       </section>
     </main>
-    <footer class="footer"><a class="footer-brand" href="#beranda"><img src="./assets/iot-mark.svg" alt=""><span>SMART HOME SAFETY</span></a><span>Kelompok 5 · Internet of Things</span><a href="#beranda" class="back-top">Kembali ke atas ↑</a></footer>
+    <footer class="footer"><a class="footer-brand" href="#beranda"><img src="./assets/iot-mark.png" alt=""><span>SMART HOME SAFETY</span></a><span>Kelompok 5 · Internet of Things</span><a href="#beranda" class="back-top">Kembali ke atas ↑</a></footer>
   </div>
 </body>
 </html>

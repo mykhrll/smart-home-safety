@@ -37,6 +37,8 @@ Pastikan keluaran analog MQ-2 tidak pernah melebihi 3,3 V pada GPIO34. Jika modu
 3. Untuk instalasi baru, jalankan `npm install` sekali di masing-masing folder `nodered_runtime` dan `nodered_data`.
 4. Jalankan `start_nodered.bat` dan biarkan Node-RED tetap berjalan.
 5. Di laptop buka `http://127.0.0.1:1880/dashboard/` untuk dashboard web Kelompok 5.
+Untuk dashboard lokal, key ElevenLabs disimpan sebagai variabel lingkungan Windows `ELEVENLABS_API_KEY`; jangan tempel API key ke JavaScript, HTML, atau repository. Skrip `start_nodered.bat` memuat key saat menjalankan Node-RED. Pemakaian TTS mengikuti kuota akun ElevenLabs.
+
 6. Di HP yang tersambung ke Wi-Fi yang sama, buka `http://ALAMAT-IP-LAPTOP:1880/dashboard/`. Cari alamat IPv4 laptop dengan `ipconfig`; alamat dapat berubah ketika pindah jaringan.
 
 Agar HP dapat terhubung, Windows Firewall harus mengizinkan Node-RED pada jaringan lokal. Jika Windows menolak akses, jalankan PowerShell sebagai Administrator pada jaringan yang dipercaya, lalu buat aturan terbatas ke subnet lokal:
@@ -49,6 +51,10 @@ Laptop harus tetap menyala, Node-RED berjalan, dan ESP32 tetap tersambung USB ke
 
 Dashboard web, logo IoT, aset proyek, panduan GitHub Pages, model 3D interaktif, dan TTS ada di folder [`web`](web/README.md). Node-RED menyajikan file statis dari folder tersebut di `/dashboard/`; setelah pengaturan `nodered_data/settings.js` berubah, mulai ulang Node-RED.
 
+## TTS aman untuk GitHub Pages
+
+GitHub Pages hanya menyajikan file statis. Untuk memakai ElevenLabs dari halaman HTTPS GitHub Pages tanpa membuka API key ke browser, deploy proxy Cloudflare Worker di `cloudflare-worker/`. Key disimpan sebagai secret Worker, bukan di GitHub. Lihat [`cloudflare-worker/README.md`](cloudflare-worker/README.md) untuk login Cloudflare, deploy, dan mengisi URL Worker publik di kedua file `config.js`.
+
 ## Unggah firmware
 
 Hentikan Node-RED terlebih dahulu agar COM3 bebas, lalu unggah firmware dari PlatformIO atau buka sketch di `arduino/kelompok5_iot/` pada Arduino IDE. Setelah upload, jalankan kembali `start_nodered.bat`.
@@ -57,7 +63,7 @@ Hentikan Node-RED terlebih dahulu agar COM3 bebas, lalu unggah firmware dari Pla
 
 - `index.html` adalah situs utama untuk GitHub Pages.
 - `web/` adalah salinan situs yang disajikan Node-RED pada `/dashboard/`.
-- Video penjelasan landscape 16:9 berdurasi sekitar 1 menit 26 detik berada di `assets/videos/presentasi-smart-home-safety.mp4`; subtitle tersedia sebagai berkas VTT.
+- Video penjelasan landscape 16:9 berdurasi sekitar 1 menit 26 detik berada di `assets/videos/video-penjelasan-smart-home-safety.mp4`; subtitle tersedia sebagai berkas VTT.
 - Prompt yang dipakai untuk membuat klip konsep di Google Flow tersimpan di `docs/google-flow-video-prompt.md`.
 - Repository GitHub: https://github.com/mykhrll/smart-home-safety
 - GitHub Pages: https://mykhrll.github.io/smart-home-safety/

@@ -10,6 +10,8 @@ Dashboard web berbahasa Indonesia untuk maket rumah pintar berbasis ESP32 dan No
 
 Model 3D dan halaman informasi dapat dilihat tanpa Node-RED. Untuk data sensor dan kontrol perangkat, Node-RED harus berjalan pada laptop yang terhubung ke ESP32.
 
+Suara ElevenLabs pada GitHub Pages memerlukan proxy HTTPS. GitHub Pages tidak menjalankan server backend; jangan menaruh API key ElevenLabs di JavaScript atau repository. Siapkan proxy Cloudflare Worker memakai panduan [`../cloudflare-worker/README.md`](../cloudflare-worker/README.md), lalu isi URL publiknya pada `SMART_HOME_TTS_API_BASE` di `config.js`.
+
 ## Menghubungkan ke Node-RED lokal
 
 1. Sambungkan ESP32 dan laptop ke jaringan lokal yang sama dan jalankan Node-RED.

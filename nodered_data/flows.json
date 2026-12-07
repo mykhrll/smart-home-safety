@@ -233,5 +233,269 @@
     "x": 680,
     "y": 470,
     "wires": []
+  },
+  {
+    "id": "http_voices",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Pilihan suara ElevenLabs",
+    "url": "/safety/api/voices",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 540,
+    "wires": [
+      [
+        "voices_prepare"
+      ]
+    ]
+  },
+  {
+    "id": "voices_prepare",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Siapkan permintaan daftar suara",
+    "func": "const apiKey = env.get(\"ELEVENLABS_API_KEY\") || \"\";\nif (!apiKey) { msg.statusCode=503; msg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"}; msg.payload={error:\"ElevenLabs belum dikonfigurasi. Tambahkan ELEVENLABS_API_KEY di environment Windows lalu mulai ulang Node-RED.\"}; return [null,msg]; }\nmsg.method=\"GET\"; msg.url=\"https://api.elevenlabs.io/v1/voices\"; msg.headers={\"xi-api-key\":apiKey,\"Accept\":\"application/json\"}; return [msg,null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 540,
+    "wires": [
+      [
+        "voices_request"
+      ],
+      [
+        "voices_response"
+      ]
+    ]
+  },
+  {
+    "id": "voices_request",
+    "type": "http request",
+    "z": "safe_flow",
+    "name": "Ambil daftar suara ElevenLabs",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [],
+    "x": 690,
+    "y": 520,
+    "wires": [
+      [
+        "voices_format"
+      ]
+    ]
+  },
+  {
+    "id": "voices_format",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Format daftar suara",
+    "func": "if (msg.statusCode >= 400) { msg.statusCode=502; msg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"}; msg.payload={error:\"Gagal mengambil pilihan suara ElevenLabs. Periksa API key dan akses daftar suara.\"}; return msg; }\nconst voices = Array.isArray(msg.payload && msg.payload.voices) ? msg.payload.voices : [];\nmsg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"};\nmsg.payload={voices:voices.map(v=>({voice_id:v.voice_id,name:v.name||\"Suara\",category:v.category||\"\",labels:v.labels||{}}))}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 960,
+    "y": 520,
+    "wires": [
+      [
+        "voices_response"
+      ]
+    ]
+  },
+  {
+    "id": "voices_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Balasan pilihan suara",
+    "statusCode": "",
+    "headers": {},
+    "x": 1220,
+    "y": 550,
+    "wires": []
+  },
+  {
+    "id": "http_tts",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Buat pengumuman suara ElevenLabs",
+    "url": "/safety/api/tts",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 640,
+    "wires": [
+      [
+        "tts_prepare"
+      ]
+    ]
+  },
+  {
+    "id": "tts_prepare",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Validasi dan siapkan TTS",
+    "func": "const apiKey=env.get(\"ELEVENLABS_API_KEY\")||\"\"; const body=msg.payload||{}; const text=typeof body.text===\"string\"?body.text.trim():\"\"; const voiceId=typeof body.voiceId===\"string\"?body.voiceId.trim():\"\";\nconst jsonError=(status,error)=>{msg.statusCode=status;msg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"};msg.payload={error};return [null,msg];};\nif(!apiKey)return jsonError(503,\"ElevenLabs belum dikonfigurasi. Tambahkan ELEVENLABS_API_KEY di environment Windows lalu mulai ulang Node-RED.\");\nif(!text||text.length>240||!voiceId||!/^[a-zA-Z0-9_-]{5,80}$/.test(voiceId)) return jsonError(400,\"Teks atau pilihan suara tidak valid.\");\nconst ip=(msg.req&&msg.req.socket&&msg.req.socket.remoteAddress)||\"unknown\"; const now=Date.now(); const buckets=context.get(\"tts-rate\")||{}; const hits=(buckets[ip]||[]).filter(t=>now-t<60000); if(hits.length>=12)return jsonError(429,\"Batas permintaan suara tercapai. Coba lagi sebentar.\"); hits.push(now); buckets[ip]=hits; context.set(\"tts-rate\",buckets);\nmsg.method=\"POST\"; msg.url=\"https://api.elevenlabs.io/v1/text-to-speech/\"+encodeURIComponent(voiceId)+\"?output_format=mp3_44100_128\"; msg.headers={\"xi-api-key\":apiKey,\"Content-Type\":\"application/json\",\"Accept\":\"audio/mpeg\"}; msg.payload={text,model_id:\"eleven_multilingual_v2\",voice_settings:{stability:0.48,similarity_boost:0.78,style:0.12,use_speaker_boost:true}}; return [msg,null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 640,
+    "wires": [
+      [
+        "tts_request"
+      ],
+      [
+        "tts_response"
+      ]
+    ]
+  },
+  {
+    "id": "tts_request",
+    "type": "http request",
+    "z": "safe_flow",
+    "name": "Sintesis suara ElevenLabs",
+    "method": "use",
+    "ret": "bin",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [],
+    "x": 720,
+    "y": 620,
+    "wires": [
+      [
+        "tts_headers"
+      ]
+    ]
+  },
+  {
+    "id": "tts_headers",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Siapkan audio untuk browser",
+    "func": "msg.headers={\"Content-Type\":\"audio/mpeg\",\"Cache-Control\":\"no-store\",\"X-Content-Type-Options\":\"nosniff\"}; if(msg.statusCode>=400){msg.statusCode=502;msg.headers[\"Content-Type\"]=\"application/json; charset=utf-8\";msg.payload={error:\"ElevenLabs gagal membuat audio. Periksa kuota, izin API key, dan voice ID.\"};} else msg.statusCode=200; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 990,
+    "y": 620,
+    "wires": [
+      [
+        "tts_response"
+      ]
+    ]
+  },
+  {
+    "id": "tts_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Kirim audio suara",
+    "statusCode": "",
+    "headers": {},
+    "x": 1220,
+    "y": 650,
+    "wires": []
+  },
+  {
+    "id": "catch_voices",
+    "type": "catch",
+    "z": "safe_flow",
+    "name": "Tangani kegagalan daftar suara",
+    "scope": [
+      "voices_request"
+    ],
+    "uncaught": false,
+    "x": 690,
+    "y": 580,
+    "wires": [
+      [
+        "voices_fail"
+      ]
+    ]
+  },
+  {
+    "id": "voices_fail",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Balasan gagal daftar suara",
+    "func": "msg.statusCode=502; msg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"}; msg.payload={error:\"Koneksi ke ElevenLabs gagal. Periksa internet dan API key.\"}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 960,
+    "y": 580,
+    "wires": [
+      [
+        "voices_response"
+      ]
+    ]
+  },
+  {
+    "id": "catch_tts",
+    "type": "catch",
+    "z": "safe_flow",
+    "name": "Tangani kegagalan sintesis suara",
+    "scope": [
+      "tts_request"
+    ],
+    "uncaught": false,
+    "x": 720,
+    "y": 690,
+    "wires": [
+      [
+        "tts_fail"
+      ]
+    ]
+  },
+  {
+    "id": "tts_fail",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Balasan gagal TTS",
+    "func": "msg.statusCode=502; msg.headers={\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"}; msg.payload={error:\"Koneksi ke ElevenLabs gagal. Periksa internet dan API key.\"}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 990,
+    "y": 690,
+    "wires": [
+      [
+        "tts_response"
+      ]
+    ]
   }
 ]
