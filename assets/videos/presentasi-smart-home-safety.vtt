@@ -2,7 +2,7 @@ WEBVTT
 
 1
 00:00:00.000 --> 00:00:13.224
-Halo, kami Kelompok 5. Ini adalah Smart Home Safety, prototipe rumah pintar untuk pemantauan keamanan ruangan.
+Halo, kami Kelompok 5. Ini Smart Home Safety, prototipe rumah pintar untuk pemantauan keamanan ruangan.
 
 2
 00:00:13.774 --> 00:00:29.662
@@ -10,19 +10,19 @@ Maket ini menggambarkan area rumah dengan dapur, lemari, kulkas, meja makan, kur
 
 3
 00:00:30.212 --> 00:00:43.580
-Tata ruangnya dibuat sebagai satu model rumah mini. Berbagai sisi maket memperlihatkan penempatan komponen dan susunan ruang.
+Tata ruang dibuat sebagai model rumah mini. Beberapa sisi memperlihatkan penempatan komponen dan susunan ruang.
 
 4
 00:00:44.130 --> 00:00:59.946
-DHT22 membaca suhu dan kelembapan. Sensor MQ-2 memantau perubahan gas, sedangkan sensor api mendeteksi indikasi nyala.
+DHT22 membaca suhu dan kelembapan. MQ-2 memantau perubahan gas, sedangkan sensor api mendeteksi indikasi nyala.
 
 5
 00:01:00.496 --> 00:01:15.736
-Di bagian belakang, ESP32 menjadi pengendali utama. Data sensor diproses, OLED menampilkan ringkasan, dan buzzer memberi alarm lokal.
+Di bagian belakang, ESP32 menjadi pengendali. OLED menampilkan ringkasan dan buzzer memberi alarm lokal.
 
 6
 00:01:16.286 --> 00:01:32.174
-ESP32 mengirim data ke Node-RED melalui USB serial. Laptop menjalankan dashboard yang dapat diakses perangkat lain pada jaringan Wi-Fi yang sama.
+ESP32 mengirim data ke Node-RED lewat USB serial. Dashboard dapat dibuka dari perangkat pada Wi-Fi yang sama.
 
 7
 00:01:32.724 --> 00:01:46.452
@@ -30,8 +30,8 @@ Dashboard menyajikan suhu, kelembapan, nilai gas, dan status sensor api dalam sa
 
 8
 00:01:47.002 --> 00:02:00.466
-Buzzer dapat mengikuti mode otomatis atau dinyalakan terus melalui kontrol. Asisten suara Indonesia membantu menyampaikan perubahan kondisi.
+Buzzer bisa mengikuti mode otomatis atau dinyalakan terus. Asisten suara Indonesia menyampaikan perubahan kondisi.
 
 9
 00:02:01.016 --> 00:02:16.256
-Terima kasih telah menyaksikan presentasi Smart Home Safety Kelompok 5 dari Universitas Lampung.
+Terima kasih telah menyaksikan Smart Home Safety Kelompok 5 dari Universitas Lampung.
