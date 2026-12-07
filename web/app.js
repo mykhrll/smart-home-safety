@@ -205,7 +205,7 @@ import { initRoomModel } from "./model3d.js";
     const select = $("voice-select");
     if (!select) return;
     select.disabled = true;
-    select.innerHTML = "<option value="">Memuat pilihan suara…</option>";
+    select.innerHTML = '<option value="">Memuat pilihan suara…</option>';
     try {
       const response = await fetch(VOICES_URL, { headers: { Accept: "application/json" } });
       const result = await response.json().catch(() => ({}));
