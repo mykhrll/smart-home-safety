@@ -4,13 +4,10 @@ import { initRoomModel } from "./model3d.js";
   "use strict";
 
   const API_BASE = String(window.SMART_HOME_API_BASE || "").replace(/\/$/, "");
-  const TTS_API_BASE = String(window.SMART_HOME_TTS_API_BASE || API_BASE).replace(/\/$/, "");
   const STATUS_URL = `${API_BASE}/safety/api/status`;
   const COMMAND_URL = `${API_BASE}/safety/api/command`;
-  const VOICES_URL = `${TTS_API_BASE}/safety/api/voices`;
-  const TTS_URL = `${TTS_API_BASE}/safety/api/tts`;
   const $ = (id) => document.getElementById(id);
-  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, voiceAudio: null, audioContext: null, voiceId: localStorage.getItem("shs-elevenlabs-voice") || "", voiceCache: new Map(), alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
+  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   function setupThemeToggle() {
@@ -201,79 +198,38 @@ import { initRoomModel } from "./model3d.js";
     }
   }
 
-  async function loadVoices() {
-    const select = $("voice-select");
-    if (!select) return;
-    select.disabled = true;
-    select.innerHTML = '<option value="">Memuat pilihan suara…</option>';
-    try {
-      const response = await fetch(VOICES_URL, { headers: { Accept: "application/json" } });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-      const voices = Array.isArray(result.voices) ? result.voices : [];
-      if (!voices.length) throw new Error("Belum ada suara yang tersedia pada akun ElevenLabs.");
-      voices.sort((a, b) => String(a.name).localeCompare(String(b.name), "id"));
-      select.replaceChildren(...voices.map((voice) => {
-        const option = document.createElement("option");
-        option.value = voice.voice_id;
-        const accent = voice.labels?.accent ? ` · ${voice.labels.accent}` : "";
-        option.textContent = `${voice.name}${accent}`;
-        return option;
-      }));
-      const saved = voices.some((voice) => voice.voice_id === state.voiceId) ? state.voiceId : voices[0].voice_id;
-      state.voiceId = saved;
-      select.value = saved;
-      select.disabled = false;
-      localStorage.setItem("shs-elevenlabs-voice", saved);
-      $("voice-status").textContent = `${voices.length} pilihan suara ElevenLabs tersedia. Pilih suara lalu tekan Coba suara.`;
-    } catch (error) {
-      select.replaceChildren(new Option("Pilihan suara tidak tersedia", ""));
-      $("voice-status").textContent = error.message || "Gagal memuat pilihan suara ElevenLabs.";
-    }
-  }
-
   function stopVoice() {
     if (!state.voiceAudio) return;
-    try { state.voiceAudio.stop(); } catch (_) {}
-    state.voiceAudio.disconnect?.();
+    state.voiceAudio.pause();
+    state.voiceAudio.currentTime = 0;
     state.voiceAudio = null;
   }
 
-  async function speak(text) {
-    if (!state.voiceEnabled || !text) return;
-    if (!state.audioContext || !state.voiceId) {
-      $("voice-status").textContent = "Pilih suara ElevenLabs dan aktifkan audio terlebih dahulu.";
-      return;
-    }
+  function audioForStatus(data) {
+    if (!data?.online) return "alert-offline.mp3";
+    if (data.status === "DHT ERROR") return "alert-sensor-error.mp3";
+    if (data.flame) return data.status === "BAHAYA" ? "alert-fire-danger.mp3" : "alert-fire-warning.mp3";
+    if (data.temperature !== null && data.temperature >= 35) return "alert-temperature-danger.mp3";
+    if (data.temperature !== null && data.temperature >= 33) return "alert-temperature-warning.mp3";
+    if (data.status === "BAHAYA") return "alert-gas-danger.mp3";
+    if (data.status === "WASPADA") return "alert-gas-warning.mp3";
+    if (data.status === "NORMAL") return "alert-normal.mp3";
+    return "alert-normal.mp3";
+  }
+
+  async function speak(text, file = "alert-normal.mp3") {
+    if (!state.voiceEnabled) return;
     stopVoice();
-    const cacheKey = `${state.voiceId}:${text}`;
     try {
-      let audioBuffer = state.voiceCache.get(cacheKey);
-      if (!audioBuffer) {
-        $("voice-status").textContent = "Membuat pengumuman dengan suara ElevenLabs…";
-        const response = await fetch(TTS_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "audio/mpeg, application/json" },
-          body: JSON.stringify({ text, voiceId: state.voiceId })
-        });
-        if (!response.ok) {
-          const result = await response.json().catch(() => ({}));
-          throw new Error(result.error || `ElevenLabs merespons HTTP ${response.status}.`);
-        }
-        audioBuffer = await state.audioContext.decodeAudioData(await response.arrayBuffer());
-        state.voiceCache.set(cacheKey, audioBuffer);
-        if (state.voiceCache.size > 12) state.voiceCache.delete(state.voiceCache.keys().next().value);
-      }
-      await state.audioContext.resume();
-      const source = state.audioContext.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(state.audioContext.destination);
-      source.onended = () => { if (state.voiceAudio === source) state.voiceAudio = null; };
-      source.start();
-      state.voiceAudio = source;
+      const audio = new Audio(`./assets/audio/${file}`);
+      audio.preload = "auto";
+      state.voiceAudio = audio;
+      audio.addEventListener("ended", () => { if (state.voiceAudio === audio) state.voiceAudio = null; }, { once: true });
+      await audio.play();
       $("voice-status").textContent = "Suara ElevenLabs aktif. Pengumuman akan terdengar saat kondisi berubah.";
     } catch (error) {
-      $("voice-status").textContent = error.message || "Audio ElevenLabs gagal diputar. Periksa koneksi dan pengaturan suara.";
+      $("voice-status").textContent = "Audio belum bisa diputar. Tekan Coba suara atau periksa volume perangkat.";
+      console.warn("Audio peringatan gagal diputar:", error);
     }
   }
 
@@ -297,7 +253,7 @@ import { initRoomModel } from "./model3d.js";
   function announceTransition(data) {
     const signature = `${data.online}:${data.status}:${Boolean(data.flame)}`;
     if (signature === state.lastSpokenStatus) return;
-    if (state.lastSpokenStatus !== null) speak(transitionMessage(data));
+    if (state.lastSpokenStatus !== null) speak(transitionMessage(data), audioForStatus(data));
     state.lastSpokenStatus = signature;
   }
 
@@ -306,18 +262,8 @@ import { initRoomModel } from "./model3d.js";
     $("voice-toggle").setAttribute("aria-pressed", String(state.voiceEnabled));
     $("voice-toggle-label").textContent = state.voiceEnabled ? "Matikan suara" : "Aktifkan suara";
     if (state.voiceEnabled) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) {
-        $("voice-status").textContent = "Browser ini belum mendukung pemutaran audio.";
-        state.voiceEnabled = false;
-        $("voice-toggle").setAttribute("aria-pressed", "false");
-        $("voice-toggle-label").textContent = "Aktifkan suara";
-        return;
-      }
-      state.audioContext ||= new AudioContextClass();
-      state.audioContext.resume().catch(() => {});
-      const message = example ? "Contoh pengumuman. Waspada, suhu ruangan meningkat." : (state.status ? transitionMessage(state.status) : "Asisten Smart Home Safety siap. Pemantauan sensor aktif.");
-      speak(message);
+      const file = example ? "alert-gas-warning.mp3" : state.status ? audioForStatus(state.status) : "alert-normal.mp3";
+      speak(example ? "Contoh suara ElevenLabs." : transitionMessage(state.status || {}), file);
     } else {
       stopVoice();
       $("voice-status").textContent = "Pengumuman suara sedang nonaktif.";
@@ -328,6 +274,7 @@ import { initRoomModel } from "./model3d.js";
     const stage = $("model-stage");
     try {
       window.smartHomeModel = initRoomModel(stage);
+      stage.dataset.ready = "true";
       $("rotate-left").addEventListener("click", () => window.smartHomeModel.rotateLeft());
       $("rotate-right").addEventListener("click", () => window.smartHomeModel.rotateRight());
       $("rotate-reset").addEventListener("click", () => window.smartHomeModel.reset());
@@ -393,11 +340,7 @@ import { initRoomModel } from "./model3d.js";
   $("voice-toggle").addEventListener("click", toggleVoice);
   $("voice-example").addEventListener("click", () => {
     if (!state.voiceEnabled) toggleVoice(true);
-    else speak("Contoh pengumuman. Waspada, suhu ruangan meningkat.");
-  });
-  $("voice-select").addEventListener("change", (event) => {
-    state.voiceId = event.currentTarget.value;
-    localStorage.setItem("shs-elevenlabs-voice", state.voiceId);
+    else speak("Contoh suara ElevenLabs.", "alert-gas-warning.mp3");
   });
   $("alarm-switch").setAttribute("aria-checked", String(state.alarmEnabled));
   $("alarm-switch").addEventListener("click", async () => {
@@ -414,7 +357,6 @@ import { initRoomModel } from "./model3d.js";
   });
 
   const hasSavedEndpoint = setupServerConnect();
-  if (window.location.port === "1880" || API_BASE || TTS_API_BASE) loadVoices();
   setupModelControls();
   if (hasSavedEndpoint) {
     refresh();

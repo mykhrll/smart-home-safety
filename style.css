@@ -145,3 +145,9 @@ html[data-theme="dark"] .video-section{border-color:#304239}
 html[data-theme="dark"] .video-frame{border-color:#304239}
 html[data-theme="dark"] .video-download{color:#b4d4a2}
 @media(max-width:740px){.video-section{padding-top:58px;padding-bottom:60px}.video-frame{border-radius:12px}.video-download{font-size:11px}}
+
+
+
+
+
+.model-stage{position:relative}.model-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.model-stage[data-ready=true] .model-fallback{display:none}
