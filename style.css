@@ -132,3 +132,14 @@ html[data-theme="dark"] .menu-toggle{background:#13231e;border-color:#30483c;col
 html[data-theme="dark"] .member-avatar{border-color:#253b30;box-shadow:0 3px 10px rgba(0,0,0,.35)}
 @media(max-width:1120px){.quick-menu{right:0}.member-avatar{width:48px;height:48px;flex-basis:48px}}
 @media(max-width:740px){.menu-toggle{order:1;margin-left:auto;width:36px;height:36px;flex-basis:36px}.theme-toggle{order:3;margin-left:auto}.server-connect{order:4}.quick-menu{top:100%;right:0}.team-member{gap:11px}.member-avatar{width:48px;height:48px;flex-basis:48px}}
+
+/* Project presentation video */
+.video-section{padding-top:80px;padding-bottom:82px;border-top:1px solid var(--line)}
+.video-frame{overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#101c18;box-shadow:var(--shadow)}
+.video-frame video{display:block;width:100%;max-height:min(70vw,760px);aspect-ratio:16/9;object-fit:contain;background:#101c18}
+.video-download{display:inline-flex;align-items:center;gap:12px;margin-top:15px;color:var(--mint-dark);font-size:12px;font-weight:700}
+.video-download:hover{color:var(--forest)}
+html[data-theme="dark"] .video-section{border-color:#304239}
+html[data-theme="dark"] .video-frame{border-color:#304239}
+html[data-theme="dark"] .video-download{color:#b4d4a2}
+@media(max-width:740px){.video-section{padding-top:58px;padding-bottom:60px}.video-frame{border-radius:12px}.video-download{font-size:11px}}
