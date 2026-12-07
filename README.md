@@ -53,11 +53,11 @@ Dashboard web, logo IoT, aset proyek, panduan GitHub Pages, model 3D interaktif,
 
 Hentikan Node-RED terlebih dahulu agar COM3 bebas, lalu unggah firmware dari PlatformIO atau buka sketch di `arduino/kelompok5_iot/` pada Arduino IDE. Setelah upload, jalankan kembali `start_nodered.bat`.
 
-## Website dan video presentasi
+## Website dan video penjelasan
 
 - `index.html` adalah situs utama untuk GitHub Pages.
 - `web/` adalah salinan situs yang disajikan Node-RED pada `/dashboard/`.
-- Video presentasi landscape 16:9 berdurasi sekitar 1 menit 26 detik berada di `assets/videos/presentasi-smart-home-safety.mp4`; subtitle tersedia sebagai berkas VTT.
+- Video penjelasan landscape 16:9 berdurasi sekitar 1 menit 26 detik berada di `assets/videos/presentasi-smart-home-safety.mp4`; subtitle tersedia sebagai berkas VTT.
 - Prompt yang dipakai untuk membuat klip konsep di Google Flow tersimpan di `docs/google-flow-video-prompt.md`.
 - Repository GitHub: https://github.com/mykhrll/smart-home-safety
 - GitHub Pages: https://mykhrll.github.io/smart-home-safety/

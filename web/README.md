@@ -26,9 +26,9 @@ Halaman akan beralih ke server lokal pada alamat yang dimasukkan. Jika alamat be
 - Kontrol buzzer melalui Node-RED.
 - Pengumuman suara Bahasa Indonesia berupa audio neural yang sama di HP dan laptop; tidak bergantung pada voice TTS yang terpasang di perangkat.
 - Tema malam, menu cepat, logo Universitas Lampung, dan anggota Kelompok 5.
-- Video presentasi proyek berdurasi lebih dari dua menit, dengan narasi Bahasa Indonesia dan subtitle.
+- Video penjelasan proyek berdurasi sekitar 1 menit 26 detik, dengan narasi Bahasa Indonesia dan subtitle.
 
-Video bisa diputar langsung pada bagian **Video presentasi** di halaman. Berkas MP4, poster, dan subtitle WebVTT disimpan di `assets/videos/`.
+Video bisa diputar langsung pada bagian **Video penjelasan** di halaman. Berkas MP4, poster, dan subtitle WebVTT disimpan di `assets/videos/`.
 
 ## Pengembangan lokal
 
