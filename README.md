@@ -1,35 +1,65 @@
 # Smart Home Safety — Kelompok 5
 
-Dashboard web berbahasa Indonesia untuk maket rumah pintar berbasis ESP32 dan Node-RED. Halaman menampilkan model 3D yang dapat diputar, pemantauan sensor, kontrol buzzer, pengumuman suara, serta profil anggota kelompok.
+Folder ini adalah satu-satunya folder proyek aktif. Sistem berjalan lewat ESP32 USB serial dan Node-RED di laptop; firmware ESP32 saat ini tidak memakai Wi-Fi atau Blynk.
 
-## Menjalankan di GitHub Pages
+## Struktur
 
-1. Buka **Settings → Pages** pada repository ini.
-2. Pilih **Deploy from a branch**, branch `main`, folder `/(root)`, lalu simpan.
-3. Setelah deployment selesai, buka `https://mykhrll.github.io/smart-home-safety/`.
+- `src/main.cpp` — firmware utama untuk PlatformIO; sumber kode utama.
+- `arduino/kelompok5_iot/kelompok5_iot.ino` — salinan sketch untuk Arduino IDE.
+- `platformio.ini` — konfigurasi board ESP32 Dev Module dan pustaka.
+- `nodered_data/flows.json` — flow dashboard, pembacaan serial, dan kontrol buzzer.
+- `nodered_data/settings.js` — pengaturan Node-RED; dashboard menerima koneksi jaringan, editor hanya dari laptop.
+- `nodered_runtime/` — instalasi runtime Node-RED.
+- `start_nodered.bat` — menjalankan Node-RED.
 
-Model 3D dan halaman informasi dapat dilihat tanpa Node-RED. Untuk data sensor dan kontrol perangkat, Node-RED harus berjalan pada laptop yang terhubung ke ESP32.
+Jika firmware diubah, perbarui kedua file kode (`src/main.cpp` dan sketch Arduino IDE) agar tetap sama.
 
-## Menghubungkan ke Node-RED lokal
+## Pin dan ambang firmware
 
-1. Sambungkan ESP32 dan laptop ke jaringan lokal yang sama dan jalankan Node-RED.
-2. Cari alamat IPv4 laptop dengan perintah `ipconfig`.
-3. Pada bagian **IP laptop / Node-RED**, masukkan alamat itu lalu tekan **Hubungkan**.
-4. Pastikan firewall Windows mengizinkan koneksi ke port Node-RED (default `1880`).
+| Fungsi | Pin ESP32 |
+|---|---:|
+| MQ-2 analog | GPIO 34 |
+| DHT22 | GPIO 15 |
+| Flame (aktif LOW) | GPIO 27 |
+| Buzzer aktif | GPIO 25 |
+| OLED SDA / SCL | GPIO 21 / GPIO 22 |
 
-Halaman akan beralih ke server lokal pada alamat yang dimasukkan. Jika alamat berubah saat pindah Wi-Fi, masukkan alamat IPv4 terbaru. Dashboard lokal memerlukan laptop dan Node-RED tetap menyala serta ESP32 terhubung.
+- Suhu waspada: 33°C; suhu bahaya: 35°C.
+- MQ-2 mulai waspada pada ADC 300; pemicu bahaya juga memakai ambang/kenaikan relatif yang ada di firmware.
+- Mode otomatis membunyikan buzzer saat kondisi sensor menuntut alarm. Tombol **Buzzer menyala terus** di dashboard memaksa bunyi sampai dipilih **Mode otomatis**.
 
-## Fitur
+Pastikan keluaran analog MQ-2 tidak pernah melebihi 3,3 V pada GPIO34. Jika modul MQ-2 diberi 5 V, gunakan pembagi tegangan yang sesuai.
 
-- Model maket 3D yang bisa diputar 360° dan diperbesar/diperkecil.
-- Kartu pemantauan suhu, kelembapan, gas MQ-2, dan sensor api.
-- Kontrol buzzer melalui Node-RED.
-- Pengumuman suara Bahasa Indonesia berupa audio neural yang sama di HP dan laptop; tidak bergantung pada voice TTS yang terpasang di perangkat.
-- Tema malam, menu cepat, logo Universitas Lampung, dan anggota Kelompok 5.
-- Video presentasi proyek berdurasi lebih dari dua menit, dengan narasi Bahasa Indonesia dan subtitle.
+## Menjalankan dashboard
 
-Video bisa diputar langsung pada bagian **Video presentasi** di halaman. Berkas MP4, poster, dan subtitle WebVTT disimpan di `assets/videos/`.
+1. Sambungkan ESP32 ke laptop lewat USB dan pastikan portnya COM3.
+2. Tutup Serial Monitor Arduino IDE; COM3 hanya bisa dibuka satu program pada satu waktu.
+3. Untuk instalasi baru, jalankan `npm install` sekali di masing-masing folder `nodered_runtime` dan `nodered_data`.
+4. Jalankan `start_nodered.bat` dan biarkan Node-RED tetap berjalan.
+5. Di laptop buka `http://127.0.0.1:1880/dashboard/` untuk dashboard web Kelompok 5.
+6. Di HP yang tersambung ke Wi-Fi yang sama, buka `http://ALAMAT-IP-LAPTOP:1880/dashboard/`. Cari alamat IPv4 laptop dengan `ipconfig`; alamat dapat berubah ketika pindah jaringan.
 
-## Pengembangan lokal
+Agar HP dapat terhubung, Windows Firewall harus mengizinkan Node-RED pada jaringan lokal. Jika Windows menolak akses, jalankan PowerShell sebagai Administrator pada jaringan yang dipercaya, lalu buat aturan terbatas ke subnet lokal:
 
-Web ini berupa file statis. Untuk menguji integrasi perangkat, sajikan folder ini melalui konfigurasi Node-RED proyek dan buka dashboard lokal dari jaringan laptop.
+```powershell
+New-NetFirewallRule -DisplayName "Smart Home Node-RED LAN" -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalPort 1880 -RemoteAddress LocalSubnet -Program "C:\Program Files\nodejs\node.exe"
+```
+
+Laptop harus tetap menyala, Node-RED berjalan, dan ESP32 tetap tersambung USB ke laptop agar data sensor dan kontrol tersedia. Jika ESP32 hanya diberi daya dari powerbank, dashboard Node-RED di laptop tidak menerima datanya.
+
+Dashboard web, logo IoT, aset proyek, panduan GitHub Pages, model 3D interaktif, dan TTS ada di folder [`web`](web/README.md). Node-RED menyajikan file statis dari folder tersebut di `/dashboard/`; setelah pengaturan `nodered_data/settings.js` berubah, mulai ulang Node-RED.
+
+## Unggah firmware
+
+Hentikan Node-RED terlebih dahulu agar COM3 bebas, lalu unggah firmware dari PlatformIO atau buka sketch di `arduino/kelompok5_iot/` pada Arduino IDE. Setelah upload, jalankan kembali `start_nodered.bat`.
+
+## Website dan video presentasi
+
+- `index.html` adalah situs utama untuk GitHub Pages.
+- `web/` adalah salinan situs yang disajikan Node-RED pada `/dashboard/`.
+- Video presentasi landscape 16:9 berdurasi sekitar 1 menit 26 detik berada di `assets/videos/presentasi-smart-home-safety.mp4`; subtitle tersedia sebagai berkas VTT.
+- Prompt yang dipakai untuk membuat klip konsep di Google Flow tersimpan di `docs/google-flow-video-prompt.md`.
+- Repository GitHub: https://github.com/mykhrll/smart-home-safety
+- GitHub Pages: https://mykhrll.github.io/smart-home-safety/
+
+Setelah mengubah website, salin aset yang berubah dari root ke folder `web/` agar versi Node-RED juga ikut diperbarui.

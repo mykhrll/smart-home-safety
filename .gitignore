@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+**/node_modules/
+**/*.log
+nodered_data/.config.*
+nodered_data/.flows.json.backup
+nodered_data/flows_cred.json*
+nodered_data/.sessions.json
+.DS_Store
+Thumbs.db

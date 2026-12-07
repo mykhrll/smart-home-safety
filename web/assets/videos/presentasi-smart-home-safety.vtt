@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.200
+Halo! Kami dari Kelompok Lima. Ini Smart Home Safety, maket rumah pintar untuk membantu memantau keamanan ruangan.
+
+2
+00:00:09.200 --> 00:00:19.400
+Yuk, kita lihat dari dekat. Ada dapur, lemari, kulkas, dan ruang makan. Maket dapat dilihat dari berbagai sisi.
+
+3
+00:00:19.400 --> 00:00:35.300
+Tiga sensor membaca kondisi sekitar: DHT22 mengukur suhu dan kelembapan, MQ-2 mendeteksi gas, dan sensor api mendeteksi nyala.
+
+4
+00:00:35.300 --> 00:00:43.600
+ESP32 memproses data. OLED menampilkan ringkasan, sementara buzzer memberi respons lokal.
+
+5
+00:00:43.600 --> 00:00:56.500
+ESP32 terhubung ke laptop lewat USB serial. Node-RED menerima data dan menyajikannya pada dashboard.
+
+6
+00:00:56.500 --> 00:01:09.000
+Dashboard menampilkan suhu, kelembapan, nilai gas, dan status sensor api. Ponsel dapat membukanya melalui Wi-Fi yang sama.
+
+7
+00:01:09.000 --> 00:01:18.900
+Buzzer dapat bekerja otomatis mengikuti sensor, atau dinyalakan terus. Asisten suara Indonesia membantu menyampaikan perubahan kondisi.
+
+8
+00:01:18.900 --> 00:01:25.969
+Itulah Smart Home Safety, proyek Internet of Things Kelompok Lima, Universitas Lampung. Terima kasih sudah menyimak!

@@ -1,0 +1,237 @@
+[
+  {
+    "id": "safe_flow",
+    "type": "tab",
+    "label": "Smart Home Safety USB Serial",
+    "disabled": false,
+    "info": "Node-RED dashboard phone UI via USB serial on COM3."
+  },
+  {
+    "id": "serial_cfg",
+    "type": "serial-port",
+    "serialport": "COM3",
+    "serialbaud": "115200",
+    "databits": 8,
+    "parity": "none",
+    "stopbits": 1,
+    "waitfor": "",
+    "dtr": "none",
+    "rts": "none",
+    "cts": "none",
+    "dsr": "none",
+    "newline": "\\n",
+    "bin": "false",
+    "out": "char",
+    "addchar": "",
+    "responsetimeout": 10000,
+    "name": "ESP32 COM3 115200"
+  },
+  {
+    "id": "serial_in",
+    "type": "serial in",
+    "z": "safe_flow",
+    "name": "Data sensor ESP32",
+    "serial": "serial_cfg",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "parse_sensor"
+      ]
+    ]
+  },
+  {
+    "id": "parse_sensor",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Simpan JSON sensor",
+    "func": "const raw = String(msg.payload || \"\").trim();\nlet d;\ntry {\n  d = JSON.parse(raw);\n  if (typeof d === \"object\" && d !== null && Object.prototype.hasOwnProperty.call(d, \"gas\")) {\n    d.receivedAt = Date.now();\n    flow.set(\"latest\", d);\n    return null;\n  }\n} catch (e) {}\nconst gas = raw.match(/Gas ADC:\\s*(\\d+)/i);\nconst baseline = raw.match(/baseline:\\s*(\\d+)/i);\nconst temp = raw.match(/Suhu:\\s*(-?\\d+(?:\\.\\d+)?|nan)\\s*C/i);\nconst humidity = raw.match(/RH:\\s*(\\d+(?:\\.\\d+)?|nan)\\s*%/i);\nconst flame = raw.match(/Flame:\\s*(TERDETEKSI|normal)/i);\nconst status = raw.match(/STATUS:\\s*(DHT ERROR|NORMAL|WASPADA|BAHAYA)\\b/i);\nif (!gas || !status) return null;\nconst numericOrNull = value => !value || value.toLowerCase() === \"nan\" ? null : Number(value);\nd = {\n  gas: Number(gas[1]),\n  baseline: numericOrNull(baseline && baseline[1]),\n  temperature: numericOrNull(temp && temp[1]),\n  humidity: numericOrNull(humidity && humidity[1]),\n  flame: flame ? flame[1].toUpperCase() === \"TERDETEKSI\" : null,\n  status: status[1].toUpperCase(),\n  forceBuzzer: ((flow.get(\"latest\") || {}).forceBuzzer ?? false),\n  receivedAt: Date.now()\n};\nflow.set(\"latest\", d);\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 120,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "http_page",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Dashboard ponsel",
+    "url": "/safety",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 240,
+    "wires": [
+      [
+        "page_template"
+      ]
+    ]
+  },
+  {
+    "id": "page_template",
+    "type": "template",
+    "z": "safe_flow",
+    "name": "Halaman dashboard mobile",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "handlebars",
+    "syntax": "mustache",
+    "template": "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0;url=/dashboard/\"><title>Smart Home Safety</title></head><body><a href=\"/dashboard/\">Buka dashboard Smart Home Safety</a></body></html>",
+    "output": "str",
+    "x": 390,
+    "y": 240,
+    "wires": [
+      [
+        "page_headers"
+      ]
+    ]
+  },
+  {
+    "id": "page_headers",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Header HTML",
+    "func": "msg.headers = {\"Content-Type\":\"text/html; charset=utf-8\", \"Cache-Control\":\"no-store\"}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 610,
+    "y": 240,
+    "wires": [
+      [
+        "page_response"
+      ]
+    ]
+  },
+  {
+    "id": "page_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Kirim halaman",
+    "statusCode": "",
+    "headers": {},
+    "x": 820,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "http_status",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Status sensor",
+    "url": "/safety/api/status",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 330,
+    "wires": [
+      [
+        "status_fn"
+      ]
+    ]
+  },
+  {
+    "id": "status_fn",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Kirim status JSON",
+    "func": "const d = flow.get(\"latest\") || {gas:null, temperature:null, humidity:null, flame:null, forceBuzzer:false, status:\"MENUNGGU DATA\"};\nmsg.headers = {\"Content-Type\":\"application/json; charset=utf-8\", \"Cache-Control\":\"no-store\"};\nmsg.payload = Object.assign({}, d, {online: Date.now() - (d.receivedAt || 0) < 6000});\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 330,
+    "wires": [
+      [
+        "status_response"
+      ]
+    ]
+  },
+  {
+    "id": "status_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Status HTTP",
+    "statusCode": "",
+    "headers": {},
+    "x": 610,
+    "y": 330,
+    "wires": []
+  },
+  {
+    "id": "http_command",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Perintah dari ponsel",
+    "url": "/safety/api/command",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 430,
+    "wires": [
+      [
+        "command_fn"
+      ]
+    ]
+  },
+  {
+    "id": "command_fn",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Validasi dan kirim perintah",
+    "func": "const body = msg.payload || {};\nlet command = null;\nif (typeof body.forceBuzzer === \"boolean\") {\n  command = \"FORCE=\" + (body.forceBuzzer ? \"1\" : \"0\");\n  const d = flow.get(\"latest\") || {};\n  d.forceBuzzer = body.forceBuzzer;\n  flow.set(\"latest\", d);\n} else if (typeof body.alarm === \"boolean\") command = \"ALARM=\" + (body.alarm ? \"1\" : \"0\");\nelse if (typeof body.buzzer === \"boolean\") command = \"BUZZER=\" + (body.buzzer ? \"1\" : \"0\");\nif (!command) { msg.statusCode = 400; msg.payload = {ok:false, error:\"Perintah tidak valid\"}; }\nelse { node.send([{payload: command + \"\\n\"}, {_msgid:msg._msgid, req:msg.req, res:msg.res, headers:{\"Content-Type\":\"application/json\"}, payload:{ok:true,command}}]); return null; }\nmsg.headers = {\"Content-Type\":\"application/json\"}; return [null,msg];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 430,
+    "wires": [
+      [
+        "serial_out"
+      ],
+      [
+        "command_response"
+      ]
+    ]
+  },
+  {
+    "id": "serial_out",
+    "type": "serial out",
+    "z": "safe_flow",
+    "name": "Kirim ke ESP32",
+    "serial": "serial_cfg",
+    "x": 680,
+    "y": 410,
+    "wires": []
+  },
+  {
+    "id": "command_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Balasan perintah",
+    "statusCode": "",
+    "headers": {},
+    "x": 680,
+    "y": 470,
+    "wires": []
+  }
+]

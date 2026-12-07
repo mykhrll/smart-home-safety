@@ -1,0 +1,366 @@
+import { initRoomModel } from "./model3d.js";
+
+(() => {
+  "use strict";
+
+  const API_BASE = String(window.SMART_HOME_API_BASE || "").replace(/\/$/, "");
+  const STATUS_URL = `${API_BASE}/safety/api/status`;
+  const COMMAND_URL = `${API_BASE}/safety/api/command`;
+  const $ = (id) => document.getElementById(id);
+  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
+
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  function setupThemeToggle() {
+    const button = $("theme-toggle");
+    const prefersNight = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    const storedTheme = localStorage.getItem("shs-theme");
+    const applyTheme = (isDark) => {
+      document.documentElement.dataset.theme = isDark ? "dark" : "light";
+      button.setAttribute("aria-pressed", String(isDark));
+      button.setAttribute("aria-label", isDark ? "Aktifkan tema siang" : "Aktifkan tema malam");
+      button.querySelector("span").textContent = isDark ? "☀" : "☾";
+      button.querySelector("b").textContent = isDark ? "Tema siang" : "Tema malam";
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", isDark ? "#0b1715" : "#f4f1e8");
+    };
+    applyTheme(storedTheme ? storedTheme === "dark" : Boolean(prefersNight));
+    button.addEventListener("click", () => {
+      const isDark = document.documentElement.dataset.theme !== "dark";
+      localStorage.setItem("shs-theme", isDark ? "dark" : "light");
+      applyTheme(isDark);
+    });
+  }
+
+  function setupQuickMenu() {
+    const button = $("menu-toggle");
+    const menu = $("quick-menu");
+    const closeMenu = () => {
+      menu.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-label", "Buka menu");
+    };
+    button.addEventListener("click", () => {
+      const open = menu.hidden;
+      menu.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
+    });
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) closeMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeMenu();
+    });
+    document.addEventListener("click", (event) => {
+      if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) closeMenu();
+    });
+  }
+
+  const numberOrNull = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const showValue = (value, digits = 0) => value === null ? "--" : Number(value).toFixed(digits);
+
+  function setConnection(online, text) {
+    const pill = $("connection-pill");
+    pill.dataset.state = online ? "online" : "offline";
+    $("connection-text").textContent = text;
+  }
+
+  function stateForTemperature(temp, status) {
+    if (temp === null) return "nodata";
+    if (temp >= 35) return "danger";
+    if (temp >= 33) return "warning";
+    return "normal";
+  }
+
+  function setMetricCard(id, cardId, cardState) {
+    $(id).textContent = cardState === "nodata" ? "—" : cardState.toUpperCase();
+    $(cardId).dataset.state = cardState === "nodata" ? "neutral" : cardState;
+  }
+
+  function updateSensorNodes(data) {
+    const tempState = stateForTemperature(data.temperature, data.status);
+    const gasRise = data.gas === null || data.baseline === null ? 0 : Math.max(0, data.gas - data.baseline);
+    const gasState = data.gas === null ? "offline" : data.gas >= 2200 || gasRise >= 450 ? "danger" : data.gas >= 300 || gasRise >= 150 ? "warning" : "normal";
+    const flameState = data.flame === true ? "danger" : data.flame === false ? "normal" : "offline";
+    window.smartHomeModel?.setSensorStates({
+      temp: tempState === "nodata" ? "offline" : tempState,
+      gas: gasState,
+      flame: flameState
+    });
+    $("art-status").dataset.status = data.status === "BAHAYA" ? "danger" : data.status === "WASPADA" ? "warning" : data.status === "NORMAL" ? "normal" : "waiting";
+  }
+
+  function statusDescription(data) {
+    if (!data.online) return "Belum menerima data baru. Periksa kabel USB dan koneksi serial Node-RED.";
+    if (data.status === "BAHAYA") {
+      if (data.flame) return "Sensor api mendeteksi nyala. Segera periksa area prototipe.";
+      if (data.temperature !== null && data.temperature >= 35) return "Suhu mencapai ambang bahaya 35°C.";
+      return "Pembacaan sensor mencapai ambang bahaya. Periksa gas dan lingkungan.";
+    }
+    if (data.status === "WASPADA") {
+      if (data.flame) return "Sensor api memberi peringatan. Periksa sensor dan area sekitar.";
+      if (data.temperature !== null && data.temperature >= 33) return "Suhu melewati ambang waspada 33°C.";
+      return "Pembacaan gas meningkat. Periksa kondisi udara di sekitar sensor.";
+    }
+    if (data.status === "DHT ERROR") return "Sensor DHT22 belum memberikan pembacaan suhu dan kelembapan yang valid.";
+    return "Suhu, gas, dan sensor api berada pada kondisi normal.";
+  }
+
+  function applyStatus(raw) {
+    const data = {
+      online: Boolean(raw.online),
+      gas: numberOrNull(raw.gas),
+      baseline: numberOrNull(raw.baseline),
+      temperature: numberOrNull(raw.temperature),
+      humidity: numberOrNull(raw.humidity),
+      flame: typeof raw.flame === "boolean" ? raw.flame : null,
+      status: String(raw.status || "MENUNGGU DATA").toUpperCase(),
+      forceBuzzer: Boolean(raw.forceBuzzer)
+    };
+    state.status = data;
+    setConnection(data.online, data.online ? "ESP32 terhubung" : "Menunggu ESP32");
+
+    $("temperature-value").textContent = showValue(data.temperature, 1);
+    $("humidity-value").textContent = showValue(data.humidity, 0);
+    $("gas-value").textContent = showValue(data.gas, 0);
+    $("hero-temperature").textContent = data.temperature === null ? "--.-°" : `${showValue(data.temperature, 1)}°`;
+    $("hero-gas").innerHTML = data.gas === null ? "---- <small>ADC</small>" : `${showValue(data.gas)} <small>ADC</small>`;
+    $("hero-temp-state").textContent = data.temperature === null ? "Menunggu sensor" : data.temperature >= 35 ? "Bahaya · ≥35°C" : data.temperature >= 33 ? "Waspada · ≥33°C" : "Dalam batas normal";
+    const gasRise = data.gas === null || data.baseline === null ? 0 : Math.max(0, data.gas - data.baseline);
+    const gasDanger = data.gas !== null && (data.gas >= 2200 || gasRise >= 450);
+    const gasWarning = data.gas !== null && (data.gas >= 300 || gasRise >= 150);
+    $("hero-gas-state").textContent = data.gas === null ? "Menunggu sensor" : gasDanger ? "Bahaya gas" : gasWarning ? "Waspada gas" : "Stabil";
+
+    const tempState = stateForTemperature(data.temperature, data.status);
+    setMetricCard("temp-state", "temperature-card", tempState);
+    setMetricCard("humidity-state", "humidity-card", data.humidity === null ? "nodata" : "normal");
+    const gasState = data.gas === null ? "nodata" : gasDanger ? "danger" : gasWarning ? "warning" : "normal";
+    setMetricCard("gas-state", "gas-card", gasState);
+    setMetricCard("flame-state", "flame-card", data.flame === null ? "nodata" : data.flame ? "danger" : "normal");
+    $("flame-value").textContent = data.flame === null ? "Menunggu" : data.flame ? "Api terdeteksi" : "Tidak terdeteksi";
+    $("flame-foot").textContent = data.flame ? "Periksa sumber nyala sekarang" : "Sensor inframerah siap";
+
+    const gasPercent = data.gas === null ? 0 : clamp(data.gas / 4095 * 100, 0, 100);
+    $("gas-fill").style.width = `${gasPercent}%`;
+    $("status-value").textContent = data.status;
+    $("art-status-text").textContent = data.status;
+    $("status-description").textContent = statusDescription(data);
+    const bannerStatus = !data.online ? "offline" : data.status === "BAHAYA" ? "danger" : data.status === "WASPADA" ? "warning" : data.status === "NORMAL" ? "normal" : "waiting";
+    $("status-banner").dataset.status = bannerStatus;
+    $("status-icon").textContent = bannerStatus === "danger" ? "!" : bannerStatus === "warning" ? "△" : bannerStatus === "normal" ? "✓" : "✦";
+    $("status-time").textContent = data.online ? new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+    $("updated-text").textContent = data.online ? `Data diperbarui ${new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : "Menunggu pembacaan ESP32";
+    state.forceBuzzer = data.forceBuzzer;
+    $("force-on").classList.toggle("is-active", data.forceBuzzer);
+    $("force-off").classList.toggle("is-active", !data.forceBuzzer);
+    $("buzzer-mode-text").textContent = data.forceBuzzer ? "Buzzer dipaksa menyala terus." : "Buzzer mengikuti keadaan sensor.";
+    updateSensorNodes(data);
+    announceTransition(data);
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch(STATUS_URL, { cache: "no-store", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      applyStatus(await response.json());
+      if (state.connectionReady) {
+        $("server-feedback").textContent = `Node-RED terhubung: ${window.location.hostname}`;
+        $("server-feedback").dataset.state = "ok";
+      }
+    } catch (error) {
+      setConnection(false, "Node-RED tidak terjangkau");
+      if (state.connectionReady) {
+        $("server-feedback").textContent = "Node-RED tidak merespons. Periksa IP dan pastikan Node-RED aktif.";
+        $("server-feedback").dataset.state = "error";
+      }
+      if (state.status) applyStatus({ ...state.status, online: false });
+      $("command-feedback").textContent = "Pastikan Node-RED berjalan di laptop.";
+    }
+  }
+
+  async function sendCommand(command, feedback = "Perintah diterima Node-RED.") {
+    if (!state.connectionReady) {
+      $("command-feedback").textContent = "Masukkan IP laptop dan tekan Hubungkan terlebih dahulu.";
+      return;
+    }
+    if (state.pending) return;
+    state.pending = true;
+    $("command-feedback").textContent = "Mengirim perintah…";
+    try {
+      const response = await fetch(COMMAND_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(command) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false) throw new Error(result.error || `HTTP ${response.status}`);
+      $("command-feedback").textContent = feedback;
+      await refresh();
+    } catch (error) {
+      $("command-feedback").textContent = `Gagal mengirim perintah: ${error.message}`;
+    } finally {
+      state.pending = false;
+    }
+  }
+
+  function speak(text, clip = "siap") {
+    if (!state.voiceEnabled || !text) return;
+    if (state.voiceAudio) {
+      state.voiceAudio.pause();
+      state.voiceAudio.currentTime = 0;
+    }
+    const audioUrl = new URL(`./assets/tts/${clip}.mp3`, import.meta.url);
+    const audio = new Audio(audioUrl.href);
+    audio.preload = "auto";
+    audio.volume = 1;
+    state.voiceAudio = audio;
+    audio.onerror = () => {
+      $("voice-status").textContent = "Audio suara tidak dapat dimuat. Periksa koneksi lalu tekan Coba suara.";
+    };
+    const playback = audio.play();
+    if (playback && typeof playback.catch === "function") {
+      playback.catch(() => {
+        $("voice-status").textContent = "Ketuk Coba suara untuk mengizinkan pemutaran audio di browser.";
+      });
+    }
+  }
+
+  function announcementClip(data) {
+    if (!data.online) return "offline";
+    if (data.status === "DHT ERROR") return "sensor";
+    if (data.status === "BAHAYA") return data.flame ? "api" : "bahaya";
+    if (data.status === "WASPADA") return data.flame ? "waspada-api" : "waspada";
+    if (data.status === "NORMAL") return "normal";
+    return "siap";
+  }
+
+  function transitionMessage(data) {
+    if (!data.online) return "Koneksi ke perangkat terputus.";
+    if (data.status === "BAHAYA") {
+      if (data.flame) return "Bahaya. Sensor api mendeteksi nyala. Periksa area sekarang.";
+      if (data.temperature !== null && data.temperature >= 35) return `Bahaya. Suhu mencapai ${Math.round(data.temperature)} derajat Celsius.`;
+      return "Bahaya. Sensor mendeteksi kondisi gas tinggi. Periksa lingkungan sekarang.";
+    }
+    if (data.status === "WASPADA") {
+      if (data.flame) return "Waspada. Sensor api menangkap indikasi nyala.";
+      if (data.temperature !== null && data.temperature >= 33) return `Waspada. Suhu mencapai ${Math.round(data.temperature)} derajat Celsius.`;
+      return "Waspada. Pembacaan gas meningkat. Periksa area sensor.";
+    }
+    if (data.status === "NORMAL") return "Kondisi kembali normal. Semua sensor berada dalam batas aman.";
+    if (data.status === "DHT ERROR") return "Perhatian. Sensor suhu dan kelembapan belum terbaca.";
+    return "ESP tiga puluh dua terhubung ke sistem.";
+  }
+
+  function announceTransition(data) {
+    const signature = `${data.online}:${data.status}:${Boolean(data.flame)}`;
+    if (signature === state.lastSpokenStatus) return;
+    if (state.lastSpokenStatus !== null) speak(transitionMessage(data), announcementClip(data));
+    state.lastSpokenStatus = signature;
+  }
+
+  function toggleVoice(exampleClip = null) {
+    state.voiceEnabled = !state.voiceEnabled;
+    $("voice-toggle").setAttribute("aria-pressed", String(state.voiceEnabled));
+    $("voice-toggle-label").textContent = state.voiceEnabled ? "Matikan suara" : "Aktifkan suara";
+    $("voice-status").textContent = state.voiceEnabled ? "Suara Indonesia siap. Pengumuman akan diputar saat kondisi berubah." : "Pengumuman suara sedang nonaktif.";
+    if (state.voiceEnabled) {
+      const currentClip = exampleClip || (state.status ? announcementClip(state.status) : "siap");
+      const message = exampleClip ? "Contoh pengumuman. Waspada, suhu ruangan meningkat." : (state.status ? transitionMessage(state.status) : "Asisten Smart Home Safety siap. Pemantauan sensor aktif.");
+      speak(message, currentClip);
+    } else if (state.voiceAudio) {
+      state.voiceAudio.pause();
+      state.voiceAudio.currentTime = 0;
+      state.voiceAudio = null;
+    }
+  }
+
+  function setupModelControls() {
+    const stage = $("model-stage");
+    try {
+      window.smartHomeModel = initRoomModel(stage);
+      $("rotate-left").addEventListener("click", () => window.smartHomeModel.rotateLeft());
+      $("rotate-right").addEventListener("click", () => window.smartHomeModel.rotateRight());
+      $("rotate-reset").addEventListener("click", () => window.smartHomeModel.reset());
+      $("zoom-in").addEventListener("click", () => window.smartHomeModel.zoom(0.86));
+      $("zoom-out").addEventListener("click", () => window.smartHomeModel.zoom(1.16));
+    } catch (error) {
+      stage.dataset.error = "true";
+      $("art-status-text").textContent = "3D TIDAK DIDUKUNG";
+      console.error("Model 3D tidak dapat dibuat:", error);
+    }
+  }
+
+  function setupServerConnect() {
+    const form = $("server-connect");
+    const input = $("server-ip");
+    const feedback = $("server-feedback");
+    const savedIp = localStorage.getItem("shs-node-red-ip") || "";
+    const currentIp = window.location.port === "1880" && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(window.location.hostname)
+      && !window.location.hostname.startsWith("127.")
+      ? window.location.hostname
+      : "";
+    input.value = currentIp || savedIp;
+    const alreadyConnected = Boolean(currentIp && savedIp === currentIp);
+    if (alreadyConnected) {
+      state.connectionReady = true;
+      feedback.textContent = `Alamat tersimpan: ${currentIp}`;
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const ip = input.value.trim();
+      const parts = ip.split(".");
+      const validIpv4 = parts.length === 4
+        && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255)
+        && ip !== "0.0.0.0";
+      if (!validIpv4) {
+        feedback.textContent = "Format IP belum benar. Contoh: 192.168.1.25";
+        feedback.dataset.state = "error";
+        input.focus();
+        return;
+      }
+
+      localStorage.setItem("shs-node-red-ip", ip);
+      feedback.dataset.state = "ok";
+      if (window.location.hostname === ip && window.location.port === "1880") {
+        feedback.textContent = "Menghubungkan ke Node-RED…";
+        state.connectionReady = true;
+        setConnection(false, "Menghubungkan…");
+        if (!state.pollingTimer) {
+          refresh();
+          state.pollingTimer = window.setInterval(refresh, 1700);
+        }
+        return;
+      }
+      feedback.textContent = `Menghubungkan ke ${ip}:1880…`;
+      window.location.assign(`http://${ip}:1880/safety`);
+    });
+    return alreadyConnected;
+  }
+
+  setupThemeToggle();
+  setupQuickMenu();
+  $("voice-toggle").addEventListener("click", toggleVoice);
+  $("voice-example").addEventListener("click", () => {
+    if (!state.voiceEnabled) toggleVoice("contoh");
+    else speak("Contoh pengumuman. Waspada, suhu ruangan meningkat.", "contoh");
+  });
+  $("alarm-switch").setAttribute("aria-checked", String(state.alarmEnabled));
+  $("alarm-switch").addEventListener("click", async () => {
+    state.alarmEnabled = !state.alarmEnabled;
+    localStorage.setItem("shs-alarm-enabled", String(state.alarmEnabled));
+    $("alarm-switch").setAttribute("aria-checked", String(state.alarmEnabled));
+    await sendCommand({ alarm: state.alarmEnabled }, state.alarmEnabled ? "Alarm sensor otomatis aktif." : "Alarm sensor otomatis nonaktif.");
+  });
+  $("force-on").addEventListener("click", () => sendCommand({ forceBuzzer: true }, "Buzzer diperintahkan menyala terus."));
+  $("force-off").addEventListener("click", () => sendCommand({ forceBuzzer: false }, "Buzzer kembali mengikuti mode otomatis."));
+  $("test-buzzer").addEventListener("click", async () => {
+    await sendCommand({ buzzer: true }, "Tes buzzer dikirim selama 0,8 detik.");
+    window.setTimeout(() => sendCommand({ buzzer: false }, "Tes bunyi selesai."), 800);
+  });
+
+  const hasSavedEndpoint = setupServerConnect();
+  setupModelControls();
+  if (hasSavedEndpoint) {
+    refresh();
+    state.pollingTimer = window.setInterval(refresh, 1700);
+  } else {
+    setConnection(false, "Masukkan IP Node-RED");
+    $("command-feedback").textContent = "Masukkan IP laptop lalu tekan Hubungkan.";
+  }
+})();
