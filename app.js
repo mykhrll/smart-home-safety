@@ -7,7 +7,7 @@ import { initRoomModel } from "./model3d.js";
   const STATUS_URL = `${API_BASE}/safety/api/status`;
   const COMMAND_URL = `${API_BASE}/safety/api/command`;
   const $ = (id) => document.getElementById(id);
-  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, voices: [], connectionReady: false, pollingTimer: null };
+  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   function setupThemeToggle() {
@@ -198,31 +198,35 @@ import { initRoomModel } from "./model3d.js";
     }
   }
 
-  function loadVoices() {
-    if (!("speechSynthesis" in window)) return;
-    state.voices = window.speechSynthesis.getVoices();
-  }
-
-  function indonesianVoice() {
-    loadVoices();
-    return state.voices.find((voice) => /^id(?:-|$)/i.test(voice.lang));
-  }
-
-  function speak(text) {
-    if (!state.voiceEnabled || !("speechSynthesis" in window) || !text) return;
-    const voice = indonesianVoice();
-    if (!voice) {
-      $("voice-status").textContent = "Suara Indonesia belum tersedia di perangkat ini. Tambahkan voice Bahasa Indonesia di pengaturan suara perangkat.";
-      return;
+  function speak(text, clip = "siap") {
+    if (!state.voiceEnabled || !text) return;
+    if (state.voiceAudio) {
+      state.voiceAudio.pause();
+      state.voiceAudio.currentTime = 0;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "id-ID";
-    utterance.rate = 0.94;
-    utterance.pitch = 0.98;
-    utterance.volume = 1;
-    utterance.voice = voice;
-    window.speechSynthesis.speak(utterance);
+    const audioUrl = new URL(`./assets/tts/${clip}.mp3`, import.meta.url);
+    const audio = new Audio(audioUrl.href);
+    audio.preload = "auto";
+    audio.volume = 1;
+    state.voiceAudio = audio;
+    audio.onerror = () => {
+      $("voice-status").textContent = "Audio suara tidak dapat dimuat. Periksa koneksi lalu tekan Coba suara.";
+    };
+    const playback = audio.play();
+    if (playback && typeof playback.catch === "function") {
+      playback.catch(() => {
+        $("voice-status").textContent = "Ketuk Coba suara untuk mengizinkan pemutaran audio di browser.";
+      });
+    }
+  }
+
+  function announcementClip(data) {
+    if (!data.online) return "offline";
+    if (data.status === "DHT ERROR") return "sensor";
+    if (data.status === "BAHAYA") return data.flame ? "api" : "bahaya";
+    if (data.status === "WASPADA") return data.flame ? "waspada-api" : "waspada";
+    if (data.status === "NORMAL") return "normal";
+    return "siap";
   }
 
   function transitionMessage(data) {
@@ -245,25 +249,24 @@ import { initRoomModel } from "./model3d.js";
   function announceTransition(data) {
     const signature = `${data.online}:${data.status}:${Boolean(data.flame)}`;
     if (signature === state.lastSpokenStatus) return;
-    if (state.lastSpokenStatus !== null) speak(transitionMessage(data));
+    if (state.lastSpokenStatus !== null) speak(transitionMessage(data), announcementClip(data));
     state.lastSpokenStatus = signature;
   }
 
-  function toggleVoice() {
-    if (!("speechSynthesis" in window)) {
-      $("voice-status").textContent = "Browser ini belum mendukung suara TTS.";
-      return;
-    }
+  function toggleVoice(exampleClip = null) {
     state.voiceEnabled = !state.voiceEnabled;
     $("voice-toggle").setAttribute("aria-pressed", String(state.voiceEnabled));
     $("voice-toggle-label").textContent = state.voiceEnabled ? "Matikan suara" : "Aktifkan suara";
-    $("voice-status").textContent = state.voiceEnabled ? "Pengumuman otomatis memakai voice Bahasa Indonesia." : "Pengumuman suara sedang nonaktif.";
+    $("voice-status").textContent = state.voiceEnabled ? "Suara Indonesia siap. Pengumuman akan diputar saat kondisi berubah." : "Pengumuman suara sedang nonaktif.";
     if (state.voiceEnabled) {
-      loadVoices();
-      speak(state.status && state.status.online && state.status.status !== "NORMAL"
-        ? transitionMessage(state.status)
-        : "Asisten Smart Home Safety siap. Pemantauan sensor aktif.");
-    } else window.speechSynthesis.cancel();
+      const currentClip = exampleClip || (state.status ? announcementClip(state.status) : "siap");
+      const message = exampleClip ? "Contoh pengumuman. Waspada, suhu ruangan meningkat." : (state.status ? transitionMessage(state.status) : "Asisten Smart Home Safety siap. Pemantauan sensor aktif.");
+      speak(message, currentClip);
+    } else if (state.voiceAudio) {
+      state.voiceAudio.pause();
+      state.voiceAudio.currentTime = 0;
+      state.voiceAudio = null;
+    }
   }
 
   function setupModelControls() {
@@ -334,8 +337,8 @@ import { initRoomModel } from "./model3d.js";
   setupQuickMenu();
   $("voice-toggle").addEventListener("click", toggleVoice);
   $("voice-example").addEventListener("click", () => {
-    if (!state.voiceEnabled) toggleVoice();
-    else speak("Contoh pengumuman. Waspada, suhu ruangan meningkat.");
+    if (!state.voiceEnabled) toggleVoice("contoh");
+    else speak("Contoh pengumuman. Waspada, suhu ruangan meningkat.", "contoh");
   });
   $("alarm-switch").setAttribute("aria-checked", String(state.alarmEnabled));
   $("alarm-switch").addEventListener("click", async () => {
@@ -351,8 +354,6 @@ import { initRoomModel } from "./model3d.js";
     window.setTimeout(() => sendCommand({ buzzer: false }, "Tes bunyi selesai."), 800);
   });
 
-  if ("speechSynthesis" in window) window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
-  loadVoices();
   const hasSavedEndpoint = setupServerConnect();
   setupModelControls();
   if (hasSavedEndpoint) {

@@ -24,7 +24,7 @@ Halaman akan beralih ke server lokal pada alamat yang dimasukkan. Jika alamat be
 - Model maket 3D yang bisa diputar 360° dan diperbesar/diperkecil.
 - Kartu pemantauan suhu, kelembapan, gas MQ-2, dan sensor api.
 - Kontrol buzzer melalui Node-RED.
-- Teks-ke-ucapan Bahasa Indonesia menggunakan voice yang tersedia di perangkat/browser.
+- Pengumuman suara Bahasa Indonesia berupa audio neural yang sama di HP dan laptop; tidak bergantung pada voice TTS yang terpasang di perangkat.
 - Tema malam, menu cepat, logo Universitas Lampung, dan anggota Kelompok 5.
 
 ## Pengembangan lokal
