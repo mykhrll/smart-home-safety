@@ -262,6 +262,7 @@ import { initRoomModel } from "./model3d.js";
   }
 
   function toggleVoice(example = false) {
+    example = example === true;
     state.voiceEnabled = !state.voiceEnabled;
     $("voice-toggle").setAttribute("aria-pressed", String(state.voiceEnabled));
     $("voice-toggle-label").textContent = state.voiceEnabled ? "Matikan suara" : "Aktifkan suara";
@@ -346,7 +347,7 @@ import { initRoomModel } from "./model3d.js";
 
   setupThemeToggle();
   setupQuickMenu();
-  $("voice-toggle").addEventListener("click", toggleVoice);
+  $("voice-toggle").addEventListener("click", () => toggleVoice());
   $("voice-example").addEventListener("click", () => {
     if (!state.voiceEnabled) toggleVoice(true);
     else speak("Contoh suara ElevenLabs.", "alert-gas-warning.mp3");
