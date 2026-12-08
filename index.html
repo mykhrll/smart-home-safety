@@ -91,7 +91,11 @@
           <label class="wa-field-label" for="wa-number">Nomor WhatsApp penerima</label>
           <div class="wa-form-row"><input id="wa-number" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Contoh: 0812 3456 7890" maxlength="24" required><button class="button button-dark" id="wa-save" type="submit">Simpan nomor</button></div>
           <label class="wa-consent"><input id="wa-consent" type="checkbox" required><span>Saya menyetujui nomor ini menerima notifikasi keamanan Smart Home Safety dan sudah mendapat persetujuan pemilik nomor.</span></label>
-          <div class="wa-card-footer"><p id="wa-status" role="status" aria-live="polite">Hubungkan ke Node-RED untuk mengatur penerima notifikasi.</p><button class="wa-remove-button" id="wa-remove" type="button" hidden>Hapus nomor ini</button></div>
+          <div class="wa-card-footer"><p id="wa-status" role="status" aria-live="polite">Hubungkan ke Node-RED untuk mengatur penerima notifikasi.</p></div>
+          <div class="wa-subscribers" role="region" aria-labelledby="wa-subscribers-title">
+            <div class="wa-subscribers-heading"><h3 id="wa-subscribers-title">Nomor terdaftar</h3><span id="wa-count">0 penerima</span></div>
+            <ul id="wa-subscriber-list" aria-live="polite"><li class="wa-list-message">Hubungkan ke Node-RED untuk melihat daftar nomor.</li></ul>
+          </div>
           <p class="wa-note">Nomor diproses dan disimpan di Node-RED lokal. Pengiriman memakai Fonnte melalui perangkat WhatsApp tertaut. Sesi dapat terputus; uji dengan nomor khusus sebelum memakai nomor utama. Token API disimpan di laptop Node-RED.</p>
         </form>
       </section>

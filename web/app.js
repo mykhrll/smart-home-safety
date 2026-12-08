@@ -204,12 +204,96 @@ import { initRoomModel } from "./model3d.js";
     const input = $("wa-number");
     const consent = $("wa-consent");
     const feedback = $("wa-status");
-    const removeButton = $("wa-remove");
+    const list = $("wa-subscriber-list");
+    const count = $("wa-count");
     const savedPhone = localStorage.getItem("shs-wa-phone") || "";
-    if (savedPhone) {
-      input.value = savedPhone;
-      removeButton.hidden = false;
-      feedback.textContent = "Nomor terakhir yang didaftarkan tersimpan di perangkat ini.";
+    if (savedPhone) input.value = savedPhone;
+
+    function showListMessage(message) {
+      list.replaceChildren();
+      const item = document.createElement("li");
+      item.className = "wa-list-message";
+      item.textContent = message;
+      list.append(item);
+    }
+
+    async function loadSubscribers() {
+      if (!state.connectionReady) return;
+      showListMessage("Memuat daftar nomor…");
+      try {
+        const response = await fetch(WHATSAPP_URL, { headers: { Accept: "application/json" }, cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok === false || !Array.isArray(result.subscribers)) throw new Error(result.error || `HTTP ${response.status}`);
+        const subscribers = result.subscribers;
+        count.textContent = `${subscribers.length} penerima`;
+        if (!subscribers.length) {
+          showListMessage("Belum ada nomor WhatsApp yang terdaftar.");
+          return;
+        }
+        list.replaceChildren();
+        subscribers.forEach((subscriber) => {
+          const row = document.createElement("li");
+          row.className = "wa-subscriber-row";
+          const details = document.createElement("div");
+          details.className = "wa-subscriber-details";
+          const number = document.createElement("b");
+          number.textContent = subscriber.phone;
+          details.append(number);
+          if (subscriber.consentedAt) {
+            const date = new Date(subscriber.consentedAt);
+            if (Number.isFinite(date.getTime())) {
+              const registered = document.createElement("small");
+              registered.textContent = `Terdaftar ${new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
+              details.append(registered);
+            }
+          }
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "wa-delete-subscriber";
+          remove.textContent = "Hapus";
+          remove.setAttribute("aria-label", `Hapus nomor ${subscriber.phone} dari penerima notifikasi`);
+          remove.addEventListener("click", () => deleteSubscriber(subscriber.phone, remove));
+          row.append(details, remove);
+          list.append(row);
+        });
+      } catch (error) {
+        count.textContent = "—";
+        showListMessage(`Gagal memuat daftar nomor: ${error.message}`);
+      }
+    }
+
+    async function postSubscription(phone, consented) {
+      const response = await fetch(WHATSAPP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ phone, consented })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false) throw new Error(result.error || `HTTP ${response.status}`);
+      return result;
+    }
+
+    async function deleteSubscriber(phone, button) {
+      if (!state.connectionReady) {
+        feedback.textContent = "Hubungkan ke Node-RED terlebih dahulu untuk menghapus nomor.";
+        return;
+      }
+      if (!window.confirm(`Hapus ${phone} dari daftar penerima notifikasi?`)) return;
+      button.disabled = true;
+      feedback.textContent = `Menghapus ${phone}…`;
+      try {
+        await postSubscription(phone, false);
+        if (localStorage.getItem("shs-wa-phone") === phone) {
+          localStorage.removeItem("shs-wa-phone");
+          input.value = "";
+          consent.checked = false;
+        }
+        feedback.textContent = `Nomor ${phone} berhasil dihapus dari penerima notifikasi.`;
+        await loadSubscribers();
+      } catch (error) {
+        feedback.textContent = `Gagal menghapus nomor: ${error.message}`;
+        button.disabled = false;
+      }
     }
 
     async function updateSubscription(accepted) {
@@ -225,17 +309,10 @@ import { initRoomModel } from "./model3d.js";
       }
       feedback.textContent = accepted ? "Menyimpan nomor penerima…" : "Menghapus nomor penerima…";
       try {
-        const response = await fetch(WHATSAPP_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ phone, consented: accepted })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.ok === false) throw new Error(result.error || `HTTP ${response.status}`);
+        const result = await postSubscription(phone, accepted);
         if (accepted) {
           localStorage.setItem("shs-wa-phone", result.phone || phone);
           input.value = result.phone || phone;
-          removeButton.hidden = false;
           feedback.textContent = result.deliveryReady
             ? `Nomor berhasil didaftarkan. ${result.count} penerima aktif.`
             : "Nomor tersimpan, tetapi pengiriman belum aktif. Atur token Fonnte di laptop Node-RED lalu mulai ulang Node-RED.";
@@ -243,9 +320,9 @@ import { initRoomModel } from "./model3d.js";
           localStorage.removeItem("shs-wa-phone");
           input.value = "";
           consent.checked = false;
-          removeButton.hidden = true;
           feedback.textContent = "Nomor berhasil dihapus dari penerima notifikasi.";
         }
+        await loadSubscribers();
       } catch (error) {
         feedback.textContent = `Gagal mengatur notifikasi: ${error.message}`;
       }
@@ -260,7 +337,8 @@ import { initRoomModel } from "./model3d.js";
       }
       updateSubscription(true);
     });
-    removeButton.addEventListener("click", () => updateSubscription(false));
+    window.addEventListener("safety-node-red-connected", loadSubscribers);
+    if (state.connectionReady) loadSubscribers();
   }
 
   function stopVoice() {
@@ -397,6 +475,7 @@ import { initRoomModel } from "./model3d.js";
       if (window.location.hostname === ip && window.location.port === "1880") {
         feedback.textContent = "Menghubungkan ke Node-RED…";
         state.connectionReady = true;
+        window.dispatchEvent(new Event("safety-node-red-connected"));
         setConnection(false, "Menghubungkan…");
         if (!state.pollingTimer) {
           refresh();

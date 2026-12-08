@@ -502,6 +502,46 @@
     ]
   },
   {
+    "id": "http_wa_list",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Daftar penerima WhatsApp",
+    "url": "/safety/api/whatsapp/subscribers",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 720,
+    "wires": [["wa_list_subscribers"]]
+  },
+  {
+    "id": "wa_list_subscribers",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Baca daftar penerima WhatsApp",
+    "func": "let subscribers = flow.get(\"waSubscribers\", \"file\");\nif (!Array.isArray(subscribers)) subscribers = [];\nconst safeSubscribers = subscribers.filter(item => item && /^\\d{8,15}$/.test(item.phone || \"\")).map(item => ({ phone: \"+\" + item.phone, consentedAt: item.consentedAt || null }));\nmsg.statusCode = 200;\nmsg.headers = {\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"};\nmsg.payload = {ok:true,count:safeSubscribers.length,subscribers:safeSubscribers};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 430,
+    "y": 720,
+    "wires": [["wa_list_response"]]
+  },
+  {
+    "id": "wa_list_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Kirim daftar penerima WhatsApp",
+    "statusCode": "",
+    "headers": {},
+    "x": 710,
+    "y": 720,
+    "wires": []
+  },
+  {
     "id": "http_wa_subscribers",
     "type": "http in",
     "z": "safe_flow",

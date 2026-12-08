@@ -164,7 +164,18 @@ html[data-theme="dark"] .video-download{color:#b4d4a2}
 .wa-consent input{flex:0 0 auto;margin-top:2px;accent-color:var(--forest)}
 .wa-card-footer{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:14px}
 #wa-status{margin:0;color:var(--forest);font-size:11px;line-height:1.5}
-.wa-remove-button{border:0;background:none;color:#a3473c;font:inherit;font-size:10px;font-weight:700;white-space:nowrap}
+.wa-subscribers{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.wa-subscribers-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.wa-subscribers-heading h3{margin:0;color:var(--ink);font-size:12px}
+.wa-subscribers-heading span,.wa-subscriber-details small{color:var(--muted);font-size:10px}
+#wa-subscriber-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.wa-subscriber-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--cream)}
+.wa-subscriber-details{display:grid;gap:3px;min-width:0}
+.wa-subscriber-details b{overflow-wrap:anywhere;color:var(--ink);font-size:12px}
+.wa-delete-subscriber{flex:0 0 auto;padding:6px 9px;border:1px solid #e4c5bd;border-radius:7px;background:transparent;color:#a3473c;font:inherit;font-size:10px;font-weight:700}
+.wa-delete-subscriber:hover:not(:disabled){background:#fbefeb}
+.wa-delete-subscriber:disabled{opacity:.55}
+.wa-list-message{padding:10px 12px;color:var(--muted);font-size:11px}
 .wa-note{margin:13px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
 html[data-theme="dark"] .whatsapp-card{background:var(--paper);border-color:#2b4338}
 html[data-theme="dark"] .wa-form-row input{background:#10211c;border-color:#3e5a49;color:#e6eee2}
