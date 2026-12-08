@@ -7,7 +7,7 @@ import { initRoomModel } from "./model3d.js";
   const STATUS_URL = `${API_BASE}/safety/api/status`;
   const COMMAND_URL = `${API_BASE}/safety/api/command`;
   const $ = (id) => document.getElementById(id);
-  const state = { status: null, lastSpokenStatus: null, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
+  const state = { status: null, lastSpokenStatus: null, suppressAnnouncementsUntil: 0, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   function setupThemeToggle() {
@@ -252,6 +252,10 @@ import { initRoomModel } from "./model3d.js";
 
   function announceTransition(data) {
     const signature = `${data.online}:${data.status}:${Boolean(data.flame)}`;
+    if (Date.now() < state.suppressAnnouncementsUntil) {
+      state.lastSpokenStatus = signature;
+      return;
+    }
     if (signature === state.lastSpokenStatus) return;
     if (state.lastSpokenStatus !== null) speak(transitionMessage(data), audioForStatus(data));
     state.lastSpokenStatus = signature;
@@ -265,7 +269,9 @@ import { initRoomModel } from "./model3d.js";
       if (example) {
         speak("Contoh suara ElevenLabs.", "alert-gas-warning.mp3");
       } else {
-        $("voice-status").textContent = "Suara aktif. Peringatan akan terdengar saat status sensor berubah.";
+        state.suppressAnnouncementsUntil = Date.now() + 2200;
+        if (state.status) state.lastSpokenStatus = `${state.status.online}:${state.status.status}:${Boolean(state.status.flame)}`;
+        speak("Sistem suara aktif.", "voice-enabled.mp3");
       }
     } else {
       stopVoice();
