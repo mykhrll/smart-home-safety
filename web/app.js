@@ -262,8 +262,11 @@ import { initRoomModel } from "./model3d.js";
     $("voice-toggle").setAttribute("aria-pressed", String(state.voiceEnabled));
     $("voice-toggle-label").textContent = state.voiceEnabled ? "Matikan suara" : "Aktifkan suara";
     if (state.voiceEnabled) {
-      const file = example ? "alert-gas-warning.mp3" : state.status ? audioForStatus(state.status) : "alert-normal.mp3";
-      speak(example ? "Contoh suara ElevenLabs." : transitionMessage(state.status || {}), file);
+      if (example) {
+        speak("Contoh suara ElevenLabs.", "alert-gas-warning.mp3");
+      } else {
+        $("voice-status").textContent = "Suara aktif. Peringatan akan terdengar saat status sensor berubah.";
+      }
     } else {
       stopVoice();
       $("voice-status").textContent = "Pengumuman suara sedang nonaktif.";
