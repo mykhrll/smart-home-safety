@@ -151,3 +151,22 @@ html[data-theme="dark"] .video-download{color:#b4d4a2}
 
 
 .model-stage{position:relative}.model-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.model-stage[data-ready=true] .model-fallback{display:none}
+
+.whatsapp-section{padding-top:64px;padding-bottom:68px;border-top:1px solid var(--line)}
+.whatsapp-section .section-heading{margin-bottom:20px}
+.whatsapp-card{max-width:760px;padding:22px 24px;border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:var(--shadow)}
+.wa-field-label{display:block;margin-bottom:8px;color:var(--ink);font-size:12px;font-weight:700}
+.wa-form-row{display:flex;gap:10px}
+.wa-form-row input{flex:1;min-width:0;height:44px;padding:0 13px;border:1px solid #d9ddd0;border-radius:9px;background:var(--cream);color:var(--ink);font:inherit;font-size:13px}
+.wa-form-row input:focus-visible{outline:2px solid var(--mint-dark);outline-offset:2px}
+.wa-form-row .button{flex:0 0 auto}
+.wa-consent{display:flex;align-items:flex-start;gap:9px;margin-top:15px;color:var(--muted);font-size:11px;line-height:1.6}
+.wa-consent input{flex:0 0 auto;margin-top:2px;accent-color:var(--forest)}
+.wa-card-footer{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:14px}
+#wa-status{margin:0;color:var(--forest);font-size:11px;line-height:1.5}
+.wa-remove-button{border:0;background:none;color:#a3473c;font:inherit;font-size:10px;font-weight:700;white-space:nowrap}
+.wa-note{margin:13px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
+html[data-theme="dark"] .whatsapp-card{background:var(--paper);border-color:#2b4338}
+html[data-theme="dark"] .wa-form-row input{background:#10211c;border-color:#3e5a49;color:#e6eee2}
+html[data-theme="dark"] #wa-status{color:#a6d1ad}
+@media(max-width:740px){.whatsapp-section{padding-top:52px;padding-bottom:54px}.whatsapp-card{padding:17px}.wa-form-row{align-items:stretch;flex-direction:column}.wa-form-row .button{min-height:42px}.wa-card-footer{align-items:flex-start;flex-direction:column;gap:8px}}

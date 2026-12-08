@@ -55,6 +55,30 @@ Dashboard web, logo IoT, aset proyek, panduan GitHub Pages, model 3D interaktif,
 
 Klip suara berbahasa Indonesia dibuat dengan ElevenLabs dan disimpan di `assets/audio/`. Browser mengunduh klip tersebut dari situs yang sama; pilihan ini kompatibel dengan GitHub Pages dan ponsel tanpa mengekspos API key. Untuk mengganti narasi, ekspor ulang MP3 lalu perbarui nama file yang dipetakan di `app.js` dan `web/app.js`.
 
+## Notifikasi WhatsApp
+
+Bagian **Notifikasi keamanan** di dashboard menerima nomor WhatsApp Indonesia dalam format `08...` atau `+62...`. Tiap pengguna mendaftarkan nomornya sendiri dan menyetujui penerimaan notifikasi; nomor yang tersimpan di Node-RED dapat dihapus dari perangkat yang mendaftarkannya. Node-RED mengirim pesan saat status sensor berubah ke `WASPADA`, `BAHAYA`, atau `DHT ERROR`, dan saat kondisi pulih ke `NORMAL`.
+
+Pengiriman memakai WhatsApp Business Platform Cloud API dari Node-RED lokal. Siapkan nomor bisnis di Meta, `Phone Number ID`, access token yang mempunyai izin mengirim pesan, versi Graph API yang masih didukung, dan template pesan kategori utility yang sudah disetujui Meta. Contoh template berbahasa Indonesia dengan satu parameter body:
+
+```text
+Pemberitahuan keamanan Smart Home Safety:
+{{1}}
+Untuk berhenti menerima notifikasi, hapus nomor melalui pengaturan notifikasi pada dashboard.
+```
+
+Atur variabel lingkungan **User Windows** berikut sebelum Node-RED dijalankan; jangan taruh nilai rahasia di berkas website, GitHub, atau `flows.json`:
+
+| Variabel | Isi |
+|---|---|
+| `WHATSAPP_ACCESS_TOKEN` | Access token Cloud API |
+| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID dari Meta, bukan nomor telepon |
+| `WHATSAPP_ALERT_TEMPLATE` | Nama persis template yang disetujui, misalnya `smart_home_safety_alert` |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Kode bahasa template, misalnya `id` atau `id_ID` sesuai yang disetujui |
+| `WHATSAPP_GRAPH_API_VERSION` | Versi Graph API aktif di aplikasi Meta |
+
+`start_nodered.bat` meneruskan variabel tersebut ke proses Node-RED. Setelah mengubah `settings.js` atau variabel lingkungan, tutup proses Node-RED lama lalu jalankan ulang agar perubahan dipakai. Pendaftaran nomor dapat disimpan tanpa konfigurasi API, tetapi pesan belum terkirim sampai seluruh konfigurasi Meta siap. Meta mensyaratkan persetujuan penerima; pengiriman di luar jendela layanan 24 jam harus memakai template yang telah disetujui.
+
 ## Unggah firmware
 
 Hentikan Node-RED terlebih dahulu agar COM3 bebas, lalu unggah firmware dari PlatformIO atau buka sketch di `arduino/kelompok5_iot/` pada Arduino IDE. Setelah upload, jalankan kembali `start_nodered.bat`.

@@ -45,8 +45,8 @@
     "type": "function",
     "z": "safe_flow",
     "name": "Simpan JSON sensor",
-    "func": "const raw = String(msg.payload || \"\").trim();\nlet d;\ntry {\n  d = JSON.parse(raw);\n  if (typeof d === \"object\" && d !== null && Object.prototype.hasOwnProperty.call(d, \"gas\")) {\n    d.receivedAt = Date.now();\n    flow.set(\"latest\", d);\n    return null;\n  }\n} catch (e) {}\nconst gas = raw.match(/Gas ADC:\\s*(\\d+)/i);\nconst baseline = raw.match(/baseline:\\s*(\\d+)/i);\nconst temp = raw.match(/Suhu:\\s*(-?\\d+(?:\\.\\d+)?|nan)\\s*C/i);\nconst humidity = raw.match(/RH:\\s*(\\d+(?:\\.\\d+)?|nan)\\s*%/i);\nconst flame = raw.match(/Flame:\\s*(TERDETEKSI|normal)/i);\nconst status = raw.match(/STATUS:\\s*(DHT ERROR|NORMAL|WASPADA|BAHAYA)\\b/i);\nif (!gas || !status) return null;\nconst numericOrNull = value => !value || value.toLowerCase() === \"nan\" ? null : Number(value);\nd = {\n  gas: Number(gas[1]),\n  baseline: numericOrNull(baseline && baseline[1]),\n  temperature: numericOrNull(temp && temp[1]),\n  humidity: numericOrNull(humidity && humidity[1]),\n  flame: flame ? flame[1].toUpperCase() === \"TERDETEKSI\" : null,\n  status: status[1].toUpperCase(),\n  forceBuzzer: ((flow.get(\"latest\") || {}).forceBuzzer ?? false),\n  receivedAt: Date.now()\n};\nflow.set(\"latest\", d);\nreturn null;",
-    "outputs": 1,
+    "func": "const raw = String(msg.payload || \"\").trim();\nlet d;\ntry {\n  d = JSON.parse(raw);\n  if (typeof d !== \"object\" || d === null || !Object.prototype.hasOwnProperty.call(d, \"gas\")) d = null;\n} catch (e) { d = null; }\nif (!d) {\n  const gas = raw.match(/Gas ADC:\\s*(\\d+)/i);\n  const baseline = raw.match(/baseline:\\s*(\\d+)/i);\n  const temp = raw.match(/Suhu:\\s*(-?\\d+(?:\\.\\d+)?|nan)\\s*C/i);\n  const humidity = raw.match(/RH:\\s*(\\d+(?:\\.\\d+)?|nan)\\s*%/i);\n  const flame = raw.match(/Flame:\\s*(TERDETEKSI|normal)/i);\n  const status = raw.match(/STATUS:\\s*(DHT ERROR|NORMAL|WASPADA|BAHAYA)\\b/i);\n  if (!gas || !status) return null;\n  const numericOrNull = value => !value || value.toLowerCase() === \"nan\" ? null : Number(value);\n  d = {\n    gas: Number(gas[1]),\n    baseline: numericOrNull(baseline && baseline[1]),\n    temperature: numericOrNull(temp && temp[1]),\n    humidity: numericOrNull(humidity && humidity[1]),\n    flame: flame ? flame[1].toUpperCase() === \"TERDETEKSI\" : null,\n    status: status[1].toUpperCase(),\n    forceBuzzer: ((flow.get(\"latest\") || {}).forceBuzzer ?? false)\n  };\n}\nif (!d.status) return null;\nd.status = String(d.status).toUpperCase();\nd.receivedAt = Date.now();\nflow.set(\"latest\", d);\nconst previous = flow.get(\"lastWaSensorStatus\");\nif (previous === d.status) return [null, null];\nflow.set(\"lastWaSensorStatus\", d.status);\nconst warning = [\"WASPADA\", \"BAHAYA\", \"DHT ERROR\"].includes(d.status);\nconst recovered = d.status === \"NORMAL\" && [\"WASPADA\", \"BAHAYA\", \"DHT ERROR\"].includes(previous);\nif (!warning && !recovered) return [null, null];\nreturn [null, { payload: {\n  status: d.status,\n  temperature: d.temperature,\n  humidity: d.humidity,\n  gas: d.gas,\n  flame: d.flame,\n  recovered,\n  detectedAt: new Date().toISOString()\n} }];",
+    "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -55,7 +55,10 @@
     "x": 390,
     "y": 120,
     "wires": [
-      []
+      [],
+      [
+        "wa_prepare"
+      ]
     ]
   },
   {
@@ -496,6 +499,151 @@
       [
         "tts_response"
       ]
+    ]
+  },
+  {
+    "id": "http_wa_subscribers",
+    "type": "http in",
+    "z": "safe_flow",
+    "name": "Atur penerima WhatsApp",
+    "url": "/safety/api/whatsapp/subscribers",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 160,
+    "y": 760,
+    "wires": [
+      [
+        "wa_save_subscriber"
+      ]
+    ]
+  },
+  {
+    "id": "wa_save_subscriber",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Simpan / hapus penerima WhatsApp",
+    "func": "const body = msg.payload || {};\nconst raw = typeof body.phone === \"string\" ? body.phone.trim() : \"\";\nconst compact = raw.replace(/[\\s().-]/g, \"\");\nlet digits = compact.replace(/^\\+/, \"\");\nif (digits.startsWith(\"00\")) digits = digits.slice(2);\nif (digits.startsWith(\"0\")) digits = \"62\" + digits.slice(1);\nelse if (digits.startsWith(\"8\")) digits = \"62\" + digits;\nconst fail = (status, error) => { msg.statusCode = status; msg.payload = {ok:false,error}; return msg; };\nif (!/^[1-9]\\d{7,14}$/.test(digits)) return fail(400, \"Nomor tidak valid. Masukkan nomor WhatsApp, misalnya 081234567890 atau +6281234567890.\");\nlet subscribers = flow.get(\"waSubscribers\", \"file\");\nif (!Array.isArray(subscribers)) subscribers = [];\nif (body.consented === true) {\n  if (!subscribers.some(item => item.phone === digits)) {\n    if (subscribers.length >= 100) return fail(400, \"Daftar penerima sudah mencapai batas 100 nomor.\");\n    subscribers.push({phone:digits,consentedAt:new Date().toISOString()});\n  }\n  flow.set(\"waSubscribers\", subscribers, \"file\");\n  const deliveryReady = Boolean(env.get(\"WHATSAPP_ACCESS_TOKEN\") && env.get(\"WHATSAPP_PHONE_NUMBER_ID\") && env.get(\"WHATSAPP_ALERT_TEMPLATE\") && env.get(\"WHATSAPP_GRAPH_API_VERSION\"));\n  msg.payload = {ok:true,phone:\"+\" + digits,count:subscribers.length,deliveryReady};\n} else if (body.consented === false) {\n  subscribers = subscribers.filter(item => item.phone !== digits);\n  flow.set(\"waSubscribers\", subscribers, \"file\");\n  msg.payload = {ok:true,phone:\"+\" + digits,count:subscribers.length};\n} else return fail(400, \"Persetujuan penerima diperlukan.\");\nmsg.headers = {\"Content-Type\":\"application/json; charset=utf-8\",\"Cache-Control\":\"no-store\"};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 760,
+    "wires": [
+      [
+        "wa_subscriber_response"
+      ]
+    ]
+  },
+  {
+    "id": "wa_subscriber_response",
+    "type": "http response",
+    "z": "safe_flow",
+    "name": "Balasan penerima WhatsApp",
+    "statusCode": "",
+    "headers": {},
+    "x": 700,
+    "y": 760,
+    "wires": []
+  },
+  {
+    "id": "wa_prepare",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Siapkan notifikasi WhatsApp",
+    "func": "const token = env.get(\"WHATSAPP_ACCESS_TOKEN\") || \"\";\nconst phoneId = env.get(\"WHATSAPP_PHONE_NUMBER_ID\") || \"\";\nconst template = env.get(\"WHATSAPP_ALERT_TEMPLATE\") || \"\";\nconst language = env.get(\"WHATSAPP_TEMPLATE_LANGUAGE\") || \"id\";\nconst version = env.get(\"WHATSAPP_GRAPH_API_VERSION\") || \"\";\nconst subscribers = flow.get(\"waSubscribers\", \"file\") || [];\nif (!token || !phoneId || !template || !version || !Array.isArray(subscribers) || subscribers.length === 0) {\n  node.status({fill:\"yellow\",shape:\"ring\",text:\"WhatsApp belum dikonfigurasi / belum ada penerima\"});\n  return null;\n}\nnode.status({fill:\"green\",shape:\"dot\",text:\"Menyiapkan notifikasi WhatsApp\"});\nconst data = msg.payload || {};\nconst status = String(data.status || \"WASPADA\");\nconst title = data.recovered ? \"KONDISI KEMBALI NORMAL\" : status === \"BAHAYA\" ? \"BAHAYA TERDETEKSI\" : status === \"DHT ERROR\" ? \"SENSOR SUHU BERMASALAH\" : \"PERINGATAN KEAMANAN\";\nconst temp = data.temperature !== null && Number.isFinite(Number(data.temperature)) ? Number(data.temperature).toFixed(1) + \" °C\" : \"belum terbaca\";\nconst gas = data.gas !== null && Number.isFinite(Number(data.gas)) ? String(data.gas) + \" ADC\" : \"belum terbaca\";\nconst flame = data.flame === true ? \"terindikasi\" : data.flame === false ? \"tidak terindikasi\" : \"belum terbaca\";\nconst text = `${title} — Smart Home Safety\\nStatus: ${status}\\nSuhu: ${temp}\\nGas MQ-2: ${gas}\\nSensor api: ${flame}\\nWaktu: ${new Date(data.detectedAt || Date.now()).toLocaleString(\"id-ID\")}`;\nconst messages = subscribers.filter(item => item && /^\\d{8,15}$/.test(item.phone || \"\")).map(item => ({\n  method:\"POST\",\n  url:`https://graph.facebook.com/${version}/${encodeURIComponent(phoneId)}/messages`,\n  headers:{\"Authorization\":\"Bearer \" + token,\"Content-Type\":\"application/json\",\"Accept\":\"application/json\"},\n  payload:{messaging_product:\"whatsapp\",to:item.phone,type:\"template\",template:{name:template,language:{code:language},components:[{type:\"body\",parameters:[{type:\"text\",text}]}]}}\n}));\nreturn [messages];",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 860,
+    "wires": [
+      [
+        "wa_send"
+      ]
+    ]
+  },
+  {
+    "id": "wa_send",
+    "type": "http request",
+    "z": "safe_flow",
+    "name": "Kirim pesan WhatsApp Cloud API",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [],
+    "x": 700,
+    "y": 860,
+    "wires": [
+      [
+        "wa_result"
+      ]
+    ]
+  },
+  {
+    "id": "wa_result",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Catat hasil kirim WhatsApp",
+    "func": "if (msg.statusCode >= 200 && msg.statusCode < 300) node.status({fill:\"green\",shape:\"dot\",text:\"Notifikasi WhatsApp terkirim\"});\nelse { node.status({fill:\"red\",shape:\"ring\",text:\"Kirim WhatsApp gagal (periksa token, template, dan nomor)\"}); node.warn(\"Pengiriman WhatsApp gagal. Periksa konfigurasi dan Request Log di Meta.\"); }\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 970,
+    "y": 860,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "catch_wa_send",
+    "type": "catch",
+    "z": "safe_flow",
+    "name": "Tangani kegagalan WhatsApp",
+    "scope": [
+      "wa_send"
+    ],
+    "uncaught": false,
+    "x": 700,
+    "y": 920,
+    "wires": [
+      [
+        "wa_send_fail"
+      ]
+    ]
+  },
+  {
+    "id": "wa_send_fail",
+    "type": "function",
+    "z": "safe_flow",
+    "name": "Tampilkan kegagalan WhatsApp",
+    "func": "node.status({fill:\"red\",shape:\"ring\",text:\"WhatsApp tidak dapat dijangkau\"});\nnode.warn(\"Koneksi WhatsApp Cloud API gagal.\");\nreturn null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 970,
+    "y": 920,
+    "wires": [
+      []
     ]
   }
 ]

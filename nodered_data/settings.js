@@ -15,5 +15,9 @@ module.exports = {
   }],
   userDir: path.resolve(__dirname),
   flowFile: "flows.json",
+  contextStorage: {
+    default: { module: "memory" },
+    file: { module: "localfilesystem" }
+  },
   functionGlobalContext: {}
 };

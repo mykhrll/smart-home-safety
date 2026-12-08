@@ -6,6 +6,7 @@ import { initRoomModel } from "./model3d.js";
   const API_BASE = String(window.SMART_HOME_API_BASE || "").replace(/\/$/, "");
   const STATUS_URL = `${API_BASE}/safety/api/status`;
   const COMMAND_URL = `${API_BASE}/safety/api/command`;
+  const WHATSAPP_URL = `${API_BASE}/safety/api/whatsapp/subscribers`;
   const $ = (id) => document.getElementById(id);
   const state = { status: null, lastSpokenStatus: null, suppressAnnouncementsUntil: 0, voiceEnabled: false, voiceAudio: null, alarmEnabled: localStorage.getItem("shs-alarm-enabled") !== "false", forceBuzzer: false, pending: false, connectionReady: false, pollingTimer: null };
 
@@ -198,6 +199,70 @@ import { initRoomModel } from "./model3d.js";
     }
   }
 
+  function setupWhatsApp() {
+    const form = $("whatsapp-form");
+    const input = $("wa-number");
+    const consent = $("wa-consent");
+    const feedback = $("wa-status");
+    const removeButton = $("wa-remove");
+    const savedPhone = localStorage.getItem("shs-wa-phone") || "";
+    if (savedPhone) {
+      input.value = savedPhone;
+      removeButton.hidden = false;
+      feedback.textContent = "Nomor terakhir yang didaftarkan tersimpan di perangkat ini.";
+    }
+
+    async function updateSubscription(accepted) {
+      if (!state.connectionReady) {
+        feedback.textContent = "Hubungkan ke Node-RED terlebih dahulu untuk menyimpan nomor.";
+        return;
+      }
+      const phone = input.value.trim() || savedPhone;
+      if (!phone) {
+        feedback.textContent = "Masukkan nomor WhatsApp yang akan menerima notifikasi.";
+        input.focus();
+        return;
+      }
+      feedback.textContent = accepted ? "Menyimpan nomor penerima…" : "Menghapus nomor penerima…";
+      try {
+        const response = await fetch(WHATSAPP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ phone, consented: accepted })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok === false) throw new Error(result.error || `HTTP ${response.status}`);
+        if (accepted) {
+          localStorage.setItem("shs-wa-phone", result.phone || phone);
+          input.value = result.phone || phone;
+          removeButton.hidden = false;
+          feedback.textContent = result.deliveryReady
+            ? `Nomor berhasil didaftarkan. ${result.count} penerima aktif.`
+            : "Nomor tersimpan, tetapi pengiriman belum aktif. Konfigurasi WhatsApp Cloud API di Node-RED terlebih dahulu.";
+        } else {
+          localStorage.removeItem("shs-wa-phone");
+          input.value = "";
+          consent.checked = false;
+          removeButton.hidden = true;
+          feedback.textContent = "Nomor berhasil dihapus dari penerima notifikasi.";
+        }
+      } catch (error) {
+        feedback.textContent = `Gagal mengatur notifikasi: ${error.message}`;
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!consent.checked) {
+        feedback.textContent = "Centang persetujuan penerima sebelum mendaftarkan nomor.";
+        consent.focus();
+        return;
+      }
+      updateSubscription(true);
+    });
+    removeButton.addEventListener("click", () => updateSubscription(false));
+  }
+
   function stopVoice() {
     if (!state.voiceAudio) return;
     state.voiceAudio.pause();
@@ -367,6 +432,7 @@ import { initRoomModel } from "./model3d.js";
   });
 
   const hasSavedEndpoint = setupServerConnect();
+  setupWhatsApp();
   setupModelControls();
   if (hasSavedEndpoint) {
     refresh();
