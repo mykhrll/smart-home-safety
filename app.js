@@ -238,7 +238,7 @@ import { initRoomModel } from "./model3d.js";
           removeButton.hidden = false;
           feedback.textContent = result.deliveryReady
             ? `Nomor berhasil didaftarkan. ${result.count} penerima aktif.`
-            : "Nomor tersimpan, tetapi pengiriman belum aktif. Konfigurasi WhatsApp Cloud API di Node-RED terlebih dahulu.";
+            : "Nomor tersimpan, tetapi pengiriman belum aktif. Atur token Fonnte di laptop Node-RED lalu mulai ulang Node-RED.";
         } else {
           localStorage.removeItem("shs-wa-phone");
           input.value = "";

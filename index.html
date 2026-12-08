@@ -7,9 +7,9 @@
   <meta name="description" content="Dashboard Smart Home Safety Kelompok 5 — pemantauan suhu, gas, dan api dengan ESP32 dan Node-RED.">
   <title>Smart Home Safety — Kelompok 5</title>
   <link rel="icon" href="./assets/iot-mark.png" type="image/png">
-  <link rel="stylesheet" href="./style.css?v=20261208-1">
-  <script src="./config.js?v=20261208-1"></script>
-  <script type="module" src="./app.js?v=20261208-1"></script>
+  <link rel="stylesheet" href="./style.css?v=20261208-2">
+  <script src="./config.js?v=20261208-2"></script>
+  <script type="module" src="./app.js?v=20261208-2"></script>
 </head>
 <body>
   <div class="site-shell">
@@ -86,13 +86,13 @@
       </section>
 
       <section class="whatsapp-section section-block" id="whatsapp">
-        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> NOTIFIKASI KEAMANAN</div><h2>Peringatan sampai ke WhatsApp.</h2></div><p class="section-summary">Daftarkan nomor penerima. Node-RED akan mengirim notifikasi saat status berubah menjadi waspada atau bahaya.</p></div>
+        <div class="section-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> NOTIFIKASI KEAMANAN</div><h2>Peringatan sampai ke WhatsApp.</h2></div><p class="section-summary">Daftarkan nomor penerima. Node-RED mengirim notifikasi saat status berubah menjadi waspada, bahaya, atau kembali normal.</p></div>
         <form class="whatsapp-card" id="whatsapp-form">
           <label class="wa-field-label" for="wa-number">Nomor WhatsApp penerima</label>
           <div class="wa-form-row"><input id="wa-number" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Contoh: 0812 3456 7890" maxlength="24" required><button class="button button-dark" id="wa-save" type="submit">Simpan nomor</button></div>
           <label class="wa-consent"><input id="wa-consent" type="checkbox" required><span>Saya menyetujui nomor ini menerima notifikasi keamanan Smart Home Safety dan sudah mendapat persetujuan pemilik nomor.</span></label>
           <div class="wa-card-footer"><p id="wa-status" role="status" aria-live="polite">Hubungkan ke Node-RED untuk mengatur penerima notifikasi.</p><button class="wa-remove-button" id="wa-remove" type="button" hidden>Hapus nomor ini</button></div>
-          <p class="wa-note">Nomor diproses dan disimpan di Node-RED lokal. Pengiriman memerlukan WhatsApp Cloud API dan template pesan yang disetujui Meta.</p>
+          <p class="wa-note">Nomor diproses dan disimpan di Node-RED lokal. Pengiriman memakai Fonnte melalui perangkat WhatsApp tertaut. Sesi dapat terputus; uji dengan nomor khusus sebelum memakai nomor utama. Token API disimpan di laptop Node-RED.</p>
         </form>
       </section>
 

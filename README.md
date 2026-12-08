@@ -57,27 +57,13 @@ Klip suara berbahasa Indonesia dibuat dengan ElevenLabs dan disimpan di `assets/
 
 ## Notifikasi WhatsApp
 
-Bagian **Notifikasi keamanan** di dashboard menerima nomor WhatsApp Indonesia dalam format `08...` atau `+62...`. Tiap pengguna mendaftarkan nomornya sendiri dan menyetujui penerimaan notifikasi; nomor yang tersimpan di Node-RED dapat dihapus dari perangkat yang mendaftarkannya. Node-RED mengirim pesan saat status sensor berubah ke `WASPADA`, `BAHAYA`, atau `DHT ERROR`, dan saat kondisi pulih ke `NORMAL`.
+Bagian **Notifikasi keamanan** di dashboard menerima nomor WhatsApp Indonesia dalam format 08... atau +62.... Tiap penerima harus menyetujui notifikasi. Nomor disimpan di Node-RED lokal dan dapat dihapus melalui dashboard. Pesan dikirim saat status berubah ke WASPADA, BAHAYA, DHT ERROR, atau pulih ke NORMAL.
 
-Pengiriman memakai WhatsApp Business Platform Cloud API dari Node-RED lokal. Siapkan nomor bisnis di Meta, `Phone Number ID`, access token yang mempunyai izin mengirim pesan, versi Graph API yang masih didukung, dan template pesan kategori utility yang sudah disetujui Meta. Contoh template berbahasa Indonesia dengan satu parameter body:
+Pengiriman memakai API Fonnte. Hubungkan nomor pengirim melalui dashboard Fonnte dengan memindai QR WhatsApp pada menu perangkat. Buat token API dari perangkat yang terhubung; token memberi kemampuan untuk mengirim pesan dari akun tersebut, jadi jangan kirim atau simpan token di berkas website, flows.json, maupun GitHub.
 
-```text
-Pemberitahuan keamanan Smart Home Safety:
-{{1}}
-Untuk berhenti menerima notifikasi, hapus nomor melalui pengaturan notifikasi pada dashboard.
-```
+Untuk memasukkan token tanpa menaruhnya di riwayat perintah, jalankan set_fonnte_token.ps1 dari PowerShell di folder proyek. Skrip meminta token secara tersembunyi dan menyimpannya sebagai variabel lingkungan User Windows FONNTE_API_TOKEN. Setelah itu tutup Node-RED yang sedang berjalan lalu jalankan start_nodered.bat kembali. Nomor penerima yang diisi pada dashboard akan digunakan untuk pesan notifikasi.
 
-Atur variabel lingkungan **User Windows** berikut sebelum Node-RED dijalankan; jangan taruh nilai rahasia di berkas website, GitHub, atau `flows.json`:
-
-| Variabel | Isi |
-|---|---|
-| `WHATSAPP_ACCESS_TOKEN` | Access token Cloud API |
-| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID dari Meta, bukan nomor telepon |
-| `WHATSAPP_ALERT_TEMPLATE` | Nama persis template yang disetujui, misalnya `smart_home_safety_alert` |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | Kode bahasa template, misalnya `id` atau `id_ID` sesuai yang disetujui |
-| `WHATSAPP_GRAPH_API_VERSION` | Versi Graph API aktif di aplikasi Meta |
-
-`start_nodered.bat` meneruskan variabel tersebut ke proses Node-RED. Setelah mengubah `settings.js` atau variabel lingkungan, tutup proses Node-RED lama lalu jalankan ulang agar perubahan dipakai. Pendaftaran nomor dapat disimpan tanpa konfigurasi API, tetapi pesan belum terkirim sampai seluruh konfigurasi Meta siap. Meta mensyaratkan persetujuan penerima; pengiriman di luar jendela layanan 24 jam harus memakai template yang telah disetujui.
+Fonnte mengandalkan perangkat WhatsApp yang terhubung dan sesi dapat terputus. Dokumentasi Fonnte juga menyebut perangkat dapat terkena pemblokiran; pertimbangkan menguji dengan nomor khusus terlebih dahulu sebelum memakai nomor bisnis utama. Pengiriman hanya aktif jika perangkat Fonnte tersambung, token valid, penerima terdaftar, dan Node-RED berjalan.
 
 ## Unggah firmware
 
